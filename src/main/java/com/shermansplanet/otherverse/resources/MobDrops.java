@@ -1,12 +1,14 @@
 package com.shermansplanet.otherverse.resources;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.shermansplanet.otherverse.Otherverse;
 import net.minecraft.world.entity.EntityType;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.fml.common.Mod;
 
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+// (no active handlers; NeoForge rejects empty @EventBusSubscriber classes)
 public class MobDrops {
 
     public static HashSet<EntityType<?>> ungulates = new HashSet<>();

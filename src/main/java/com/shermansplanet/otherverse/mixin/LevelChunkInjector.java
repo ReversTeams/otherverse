@@ -14,7 +14,7 @@ import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(LevelChunk.class)
-public abstract class LevelChunkInjector extends ChunkAccess implements ISectionSetter, net.minecraftforge.common.capabilities.ICapabilityProviderImpl<LevelChunk> {
+public abstract class LevelChunkInjector extends ChunkAccess implements ISectionSetter {
     private int minY, maxY;
     private boolean isSet = false;
 

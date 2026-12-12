@@ -1,5 +1,8 @@
 package com.shermansplanet.otherverse.binding;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.blaze3d.platform.TextureUtil;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -23,18 +26,17 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.joml.Quaternionf;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(value = Dist.CLIENT, modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(value = Dist.CLIENT, modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.MOD)
 public class IdolRenderer extends BlockEntityWithoutLevelRenderer {
     private final EntityRenderDispatcher entityRenderDispatcher;
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -90,8 +92,8 @@ public class IdolRenderer extends BlockEntityWithoutLevelRenderer {
         if (!(renderEntity instanceof LivingEntity)) {
             return;
         }
-        /*if (itemStack.hasTag() && itemStack.getTag().contains("mob_data")) {
-            renderEntity.load(itemStack.getTag().getCompound("mob_data").getCompound("EntityTag"));
+        /*if (ItemData.hasTag(itemStack) && ItemData.peekTag(itemStack).contains("mob_data")) {
+            renderEntity.load(ItemData.peekTag(itemStack).getCompound("mob_data").getCompound("EntityTag"));
             renderEntity.setXRot(0);
             renderEntity.setYRot(0);
             renderEntity.setYBodyRot(0);
@@ -123,8 +125,8 @@ public class IdolRenderer extends BlockEntityWithoutLevelRenderer {
         }
 
         var bufferSub = bufferIn;
-        if (itemStack.hasTag() && itemStack.getTag().contains("material")) {
-            ResourceLocation texLoc = FleshbindingManager.texturesByLabel.get(itemStack.getTag().getString("material"));
+        if (ItemData.hasTag(itemStack) && ItemData.peekTag(itemStack).contains("material")) {
+            ResourceLocation texLoc = FleshbindingManager.texturesByLabel.get(ItemData.peekTag(itemStack).getString("material"));
             if (texLoc != null) {
                 bufferSub = renderType -> {
                     if (renderType == RenderType.entityShadow(ResourceLocation.parse("textures/misc/shadow.png"))

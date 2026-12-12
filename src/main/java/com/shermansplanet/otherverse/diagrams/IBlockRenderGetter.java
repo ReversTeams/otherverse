@@ -4,5 +4,5 @@ import net.minecraft.client.color.block.BlockColors;
 
 public interface IBlockRenderGetter {
 
-    BlockColors getBlockColors();
+    BlockColors otherverse$getBlockColors();
 }

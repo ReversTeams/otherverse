@@ -1,5 +1,10 @@
 package com.shermansplanet.otherverse.spirits;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.google.common.collect.Maps;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -42,21 +47,19 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.*;
 import java.util.function.Function;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class PlacedHallowRenderer {
     private static final Map<BlockState, HashMap<String, Pair<BakedModel, RenderType>>> modelByStateCache = Maps.newIdentityHashMap();
     private static final RenderStateShard.LightmapStateShard LIGHTMAP = new RenderStateShard.LightmapStateShard(true);
@@ -92,6 +95,16 @@ public class PlacedHallowRenderer {
         }
 
         @Override
+        public UnbakedModel getTopLevelModel(ModelResourceLocation location) {
+            return null;
+        }
+
+        @Override
+        public BakedModel bakeUncached(UnbakedModel model, ModelState state, Function<Material, TextureAtlasSprite> sprites) {
+            return null;
+        }
+
+        @Override
         public Function<Material, TextureAtlasSprite> getModelTextureGetter() {
             return null;
         }
@@ -111,8 +124,7 @@ public class PlacedHallowRenderer {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent event) {
-        if(event.phase != TickEvent.Phase.END) return;
+    public static void clientTick(ClientTickEvent.Post event) {
         HallowTextureManager.tickAnimatedTextures();
     }
 
@@ -124,9 +136,9 @@ public class PlacedHallowRenderer {
     private static void renderShrineRanges(LocalPlayer player, RenderLevelStageEvent event) {
         var dir1 = new Vec3(1, 0, 0);
         var dir2 = new Vec3(0, 0, 1);
-        var rot = (event.getRenderTick() + event.getPartialTick()) * 0.003f;
+        var rot = (event.getRenderTick() + event.getPartialTick().getGameTimeDeltaPartialTick(false)) * 0.003f;
 
-        var t = (player.level().getGameTime() + Minecraft.getInstance().getPartialTick()) / 20f;
+        var t = (player.level().getGameTime() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true)) / 20f;
         var multiBufferSource = Minecraft.getInstance().renderBuffers().bufferSource();
         var poseStack = event.getPoseStack();
 
@@ -235,9 +247,10 @@ public class PlacedHallowRenderer {
 
     private static Pair<BakedModel, RenderType> makeBlockModel(BlockState state, String spiritType) {
         var bakery = Minecraft.getInstance().getModelManager().getModelBakery();
-        var blockKey = ForgeRegistries.BLOCKS.getKey(state.getBlock());
+        var blockKey = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         var modelLocation = BlockModelShaper.stateToModelLocation(state);
-        var model = bakery.getModel(modelLocation);
+        var model = ((IModelGetter) bakery).getTopLevelModelPublic(modelLocation);
+        if (model == null) return null;
 
         model.resolveParents(bakery::getModel);
         List<ResourceLocation> locations = new ArrayList<>();
@@ -275,13 +288,10 @@ public class PlacedHallowRenderer {
 
         Function<Material, TextureAtlasSprite> func = x -> ClientEvents.HALLOW_TEXTURE_MANAGER.getSpritePublic(primaryTex.getFirst(), x);
 
-        var newLoc = new ModelResourceLocation(Otherverse.MODID,
-                modelLocation.getNamespace() + "_" + modelLocation.getPath() + "_hallow_" + spiritType, modelLocation.getVariant());
-
 
         BakedModel m = model instanceof MultiVariant mv ? bakeMultiVariant(mv, bakery, func) :
                 model instanceof MultiPart mp ? bakeMultiPart(mp, bakery, func) :
-                        model.bake(DUMMY_BAKER, func, BlockModelRotation.X0_Y0, newLoc);
+                        model.bake(DUMMY_BAKER, func, BlockModelRotation.X0_Y0);
 
         var key = "hallow_" + blockKey.getNamespace() + "_" + blockKey.getPath() + "_" + spiritType;
 
@@ -332,13 +342,13 @@ public class PlacedHallowRenderer {
         UnbakedModel unbakedmodel = bakery.getModel(p_119350_);
         if (unbakedmodel instanceof BlockModel blockmodel) {
             if (blockmodel.getRootModel() == ModelBakery.GENERATION_MARKER) {
-                return ((IModelGetter) bakery).getItemModelGenerator().generateBlockModel(sprites, blockmodel).bake(DUMMY_BAKER, blockmodel, sprites, p_119351_, p_119350_, false);
+                return ((IModelGetter) bakery).getItemModelGenerator().generateBlockModel(sprites, blockmodel).bake(DUMMY_BAKER, blockmodel, sprites, p_119351_, false);
             }
         } else if (unbakedmodel instanceof MultiVariant mv) {
             return bakeMultiVariant(mv, bakery, sprites);
         }
 
-        return unbakedmodel.bake(DUMMY_BAKER, sprites, p_119351_, p_119350_);
+        return unbakedmodel.bake(DUMMY_BAKER, sprites, p_119351_);
     }
 
 

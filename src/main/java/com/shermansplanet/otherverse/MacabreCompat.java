@@ -1,5 +1,8 @@
 package com.shermansplanet.otherverse;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.BindingManager;
@@ -18,19 +21,18 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.client.event.RenderTooltipEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.client.event.RenderTooltipEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class MacabreCompat {
     public enum QuestStage {UNAWAKENED, AWAKENED, ENLIGHTENED, SAVIOR}
 
@@ -77,13 +79,13 @@ public class MacabreCompat {
     public static void onLife(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
         if (sl != sl.getServer().overworld() || !(event.getEntity() instanceof Mob mob)) return;
-        var key = ForgeRegistries.ENTITY_TYPES.getKey(event.getEntity().getType());
+        var key = BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType());
         if (key == null || !key.getNamespace().equals("macabre") || !key.getPath().equals("the_hollow_man")) return;
         var player = (ServerPlayer) sl.getNearestPlayer(event.getEntity(), 16);
         if (player == null) return;
-        var practiceHolder = player.getCapability(ImplementManager.PRACTICE_HANDLER);
-        if (!practiceHolder.isPresent() || practiceHolder.resolve().isEmpty()) return;
-        var practice = practiceHolder.resolve().get();
+        var practiceHolder = OtherverseAttachments.practice(player);
+        if (!practiceHolder.isPresent() || practiceHolder.isEmpty()) return;
+        var practice = practiceHolder.get();
         if (practice.getQuestStage() != QuestStage.ENLIGHTENED) return;
         practice.setQuestStage(QuestStage.SAVIOR, player);
         BindingManager.enforceLoyalty(player, mob, false);
@@ -99,22 +101,22 @@ public class MacabreCompat {
         if (!(entity instanceof ServerPlayer player)) {
             return;
         }
-        var key = ForgeRegistries.ENTITY_TYPES.getKey(event.getEntity().getType());
+        var key = BuiltInRegistries.ENTITY_TYPE.getKey(event.getEntity().getType());
         if (!key.getNamespace().equals("macabre")) {
             return;
         }
-        var practiceHolder = player.getCapability(ImplementManager.PRACTICE_HANDLER);
-        if (!practiceHolder.isPresent() || practiceHolder.resolve().isEmpty()) {
+        var practiceHolder = OtherverseAttachments.practice(player);
+        if (!practiceHolder.isPresent() || practiceHolder.isEmpty()) {
             return;
         }
-        var practice = practiceHolder.resolve().get();
+        var practice = practiceHolder.get();
         if (practice.getQuestStage() != QuestStage.AWAKENED) {
             return;
         }
         var bookTag = getBookTag();
         bookTag.putBoolean("is_hollow_man_book", true);
         var stack = new ItemStack(Items.WRITTEN_BOOK);
-        stack.setTag(bookTag);
+        ItemData.setTag(stack, bookTag);
         var mob = event.getEntity();
         ItemEntity itementity = new ItemEntity(player.serverLevel(),
                 mob.getX(0.5f), mob.getY(0.5f), mob.getZ(0.5f), stack);
@@ -125,12 +127,12 @@ public class MacabreCompat {
     @SubscribeEvent
     public static void onUseBook(PlayerInteractEvent.RightClickItem event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        if (!event.getItemStack().hasTag() || !event.getItemStack().getTag().getBoolean("is_hollow_man_book")) return;
-        var practiceHolder = player.getCapability(ImplementManager.PRACTICE_HANDLER);
-        if (!practiceHolder.isPresent() || practiceHolder.resolve().isEmpty()) {
+        if (!ItemData.hasTag(event.getItemStack()) || !ItemData.getTag(event.getItemStack()).getBoolean("is_hollow_man_book")) return;
+        var practiceHolder = OtherverseAttachments.practice(player);
+        if (!practiceHolder.isPresent() || practiceHolder.isEmpty()) {
             return;
         }
-        var practice = practiceHolder.resolve().get();
+        var practice = practiceHolder.get();
         if (practice.getQuestStage() != QuestStage.AWAKENED) {
             return;
         }
@@ -140,15 +142,15 @@ public class MacabreCompat {
     @SubscribeEvent
     public static void onUseBook(ItemTooltipEvent event) {
         if (event.getEntity() == null) return;
-        event.getEntity().getCapability(ImplementManager.PRACTICE_HANDLER).ifPresent(practice -> {
+        OtherverseAttachments.practice(event.getEntity()).ifPresent(practice -> {
             if (practice.getQuestStage() == QuestStage.UNAWAKENED || practice.getQuestStage() == QuestStage.AWAKENED)
                 return;
             var stack = event.getItemStack();
-            var key = ForgeRegistries.ITEMS.getKey(stack.getItem());
+            var key = BuiltInRegistries.ITEM.getKey(stack.getItem());
             var prefix = "";
             if (stack.getItem() == OtherverseItems.IDOL.get()) {
                 var et = IdolItem.getType(stack);
-                key = ForgeRegistries.ENTITY_TYPES.getKey(et);
+                key = BuiltInRegistries.ENTITY_TYPE.getKey(et);
                 prefix = "entity.";
             }
             if (key == null || !key.getNamespace().equals("macabre")) return;

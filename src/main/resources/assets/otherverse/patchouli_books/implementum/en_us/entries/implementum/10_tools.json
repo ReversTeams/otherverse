@@ -6,7 +6,7 @@
     "pages": [
         {
             "type": "patchouli:spotlight",
-            "item": {"tag" : "forge:tools"},
+            "item": "tag:c:tools",
             "title" : "Tools",
             "text": "Tools (including weapons and shields) are a popular Implement choice. They will forever have whatever enchantments were on them at the time of the ritual, but will lose any additional enchantments when broken."
         },

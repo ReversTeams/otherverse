@@ -1,7 +1,7 @@
 {
     "name": "Wither squelette",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'wither_skeleton'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'wither_skeleton'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

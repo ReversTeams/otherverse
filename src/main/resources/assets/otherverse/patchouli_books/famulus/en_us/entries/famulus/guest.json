@@ -1,7 +1,7 @@
 {
     "name": "Guest",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'otherverse',entity_type_path:'guest'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'otherverse',entity_type_path:'guest'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

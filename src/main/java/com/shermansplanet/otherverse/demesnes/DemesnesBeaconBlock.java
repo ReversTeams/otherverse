@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.demesnes;
+import com.shermansplanet.otherverse.BlockCompat;
+import net.minecraft.world.ItemInteractionResult;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
@@ -26,7 +28,14 @@ public class DemesnesBeaconBlock extends Block implements EntityBlock {
         return new DemesnesBeacon(pos, state);
     }
 
-    public InteractionResult use(BlockState p_57083_, Level level, BlockPos pos, Player p_57086_, InteractionHand p_57087_, BlockHitResult p_57088_) {
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand hand, BlockHitResult hit) {
+        return BlockCompat.toItemResult(use(state, level, pos, player, hand, hit));
+    }
+
+    // 1.20 Block#use body, now called from useItemOn
+    private InteractionResult use(BlockState p_57083_, Level level, BlockPos pos, Player p_57086_, InteractionHand p_57087_, BlockHitResult p_57088_) {
         if (!(level.getBlockEntity(pos) instanceof DemesnesBeacon db)) return InteractionResult.PASS;
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
@@ -37,7 +46,7 @@ public class DemesnesBeaconBlock extends Block implements EntityBlock {
     }
 
     public void setPlacedBy(Level level, BlockPos pos, BlockState p_49849_, @Nullable LivingEntity p_49850_, ItemStack stack) {
-        if (!stack.hasCustomHoverName()) return;
+        if (!stack.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME)) return;
         if (level.getBlockEntity(pos) instanceof DemesnesBeacon db) db.hoverName = stack.getHoverName();
     }
 

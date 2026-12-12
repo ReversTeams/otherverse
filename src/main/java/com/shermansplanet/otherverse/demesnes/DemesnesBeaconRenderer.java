@@ -29,6 +29,11 @@ public class DemesnesBeaconRenderer implements BlockEntityRenderer<DemesnesBeaco
     }
 
     @Override
+    public net.minecraft.world.phys.AABB getRenderBoundingBox(DemesnesBeacon beacon) {
+        return beacon.getRenderBounds(BlockEntityRenderer.super.getRenderBoundingBox(beacon));
+    }
+
+    @Override
     public int getViewDistance() {
         return 256;
     }
@@ -83,7 +88,7 @@ public class DemesnesBeaconRenderer implements BlockEntityRenderer<DemesnesBeaco
         pose.pushPose();
         var p = beacon.getBlockPos();
         pose.translate(-p.getX(), -p.getY(), -p.getZ());
-        beacon.clientData.render(Minecraft.getInstance(), pose, buffers, Minecraft.getInstance().getPartialTick(), 0);
+        beacon.clientData.render(Minecraft.getInstance(), pose, buffers, Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true), 0);
         pose.popPose();
     }
 }

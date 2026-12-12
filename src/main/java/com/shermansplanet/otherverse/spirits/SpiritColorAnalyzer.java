@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.spirits;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -13,10 +14,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackResources;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
-import net.minecraft.world.item.DyeableLeatherItem;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import java.awt.*;
@@ -84,7 +84,7 @@ public class SpiritColorAnalyzer {
         colorCutoffs.put(5, v -> 340 / 360f);
 
         HashMap<Item, SpiritLabeler.SpiritAmount[]> allColorSpirits = new HashMap<>();
-        for (var item : ForgeRegistries.ITEMS) {
+        for (var item : BuiltInRegistries.ITEM) {
             var amounts = getColorCounts(item);
             if (amounts == null) {
                 continue;
@@ -171,7 +171,7 @@ public class SpiritColorAnalyzer {
                     new SpiritLabeler.SpiritAmount(Spirits.COLOR_BROWN, 10),
                     new SpiritLabeler.SpiritAmount(Spirits.COLOR_GREEN, 6)
             };
-        } else if (item instanceof DyeableLeatherItem && item != OtherverseItems.CHALK.get()) {
+        } else if (item.getDefaultInstance().is(ItemTags.DYEABLE) && item != OtherverseItems.CHALK.get() && item != OtherverseItems.CHARCOAL_STICK.get()) {
             return new SpiritLabeler.SpiritAmount[]{
                     new SpiritLabeler.SpiritAmount(Spirits.COLOR_BROWN, 16)
             };
@@ -204,7 +204,7 @@ public class SpiritColorAnalyzer {
 
     public static ArrayList<NativeImage> getTexturesRecursive(Item item) {
         var packs = getPacks();
-        var resourceLocation = ForgeRegistries.ITEMS.getKey(item);
+        var resourceLocation = BuiltInRegistries.ITEM.getKey(item);
         resourceLocation = ResourceLocation.fromNamespaceAndPath(resourceLocation.getNamespace(), "models/item/" + resourceLocation.getPath() + ".json");
         JsonElement el = getJsonFor(resourceLocation, packs);
         if (el == null) {

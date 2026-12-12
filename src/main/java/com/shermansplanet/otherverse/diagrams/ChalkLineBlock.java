@@ -1,5 +1,11 @@
 package com.shermansplanet.otherverse.diagrams;
+import com.shermansplanet.otherverse.BlockCompat;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.core.HolderLookup;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.implement.ImplementManager;
@@ -37,15 +43,15 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
+import net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.GAME)
 public class ChalkLineBlock extends Block implements EntityBlock {
 
     public static final float[][][] selfPositions = {
@@ -139,7 +145,7 @@ public class ChalkLineBlock extends Block implements EntityBlock {
     }
 
     public ChalkLineBlock() {
-        super(BlockBehaviour.Properties.copy(Blocks.REDSTONE_WIRE));
+        super(BlockBehaviour.Properties.ofFullCopy(Blocks.REDSTONE_WIRE));
         registerDefaultState(stateDefinition.any()
                 .setValue(chalkCircle, false)
                 .setValue(chalkN, false)
@@ -196,7 +202,7 @@ public class ChalkLineBlock extends Block implements EntityBlock {
         }
     }
 
-    public ItemStack getCloneItemStack(BlockGetter p_57256_, BlockPos p_57257_, BlockState p_57258_) {
+    public ItemStack getCloneItemStack(LevelReader p_57256_, BlockPos p_57257_, BlockState p_57258_) {
         return new ItemStack(OtherverseItems.CHALK.get());
     }
 
@@ -228,7 +234,14 @@ public class ChalkLineBlock extends Block implements EntityBlock {
         }
     }
 
-    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player,
+                                              InteractionHand hand, BlockHitResult hit) {
+        return BlockCompat.toItemResult(use(state, level, pos, player, hand, hit));
+    }
+
+    // 1.20 Block#use body, now called from useItemOn
+    private InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult result) {
         if (level.isClientSide) {
             return InteractionResult.SUCCESS;
@@ -240,7 +253,7 @@ public class ChalkLineBlock extends Block implements EntityBlock {
         if (ImplementManager.isImplement(itemstack)) {
             return InteractionResult.PASS;
         }
-        if (itemstack.is(OtherverseItems.IDOL.get()) && itemstack.getTag().getString("material").equals("otherverse:cinnabar_block")) {
+        if (itemstack.is(OtherverseItems.IDOL.get()) && ItemData.getTag(itemstack).getString("material").equals("otherverse:cinnabar_block")) {
             return InteractionResult.PASS;
         }
         boolean hadScaffolding = state.getValue(hasScaffolding);
@@ -320,7 +333,7 @@ public class ChalkLineBlock extends Block implements EntityBlock {
         var item = ctx.getItemInHand();
         return getConnectionState(ctx.getLevel(), ctx.getClickedPos(),
                 OtherverseBlocks.CHALK_LINE.get().defaultBlockState().setValue(color, item.is(OtherverseItems.CHALK.get())
-                        ? (item.hasTag() ? DyeColor.values()[item.getTag().getInt("dye_color")] : DyeColor.WHITE)
+                        ? (ItemData.hasTag(item) ? DyeColor.values()[ItemData.getTag(item).getInt("dye_color")] : DyeColor.WHITE)
                         : DyeColor.BLACK));
     }
 

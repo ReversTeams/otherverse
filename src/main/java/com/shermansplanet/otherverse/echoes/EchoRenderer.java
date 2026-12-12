@@ -36,7 +36,7 @@ import org.joml.Quaternionf;
 public class EchoRenderer extends EntityRenderer<EchoEntity> {
 
   private final RenderPlayerSpirit playerRenderer;
-  private final Map<GameProfile, GameProfile> checkedProfiles = Maps.newHashMap();
+  private final Map<java.util.UUID, java.util.concurrent.CompletableFuture<java.util.Optional<GameProfile>>> profileLookups = Maps.newHashMap();
 
   protected static final RenderStateShard.ShaderStateShard RENDERTYPE_ENTITY_TRANSLUCENT_CULL_SHADER = new RenderStateShard.ShaderStateShard(GameRenderer::getRendertypeEntityTranslucentCullShader);
   protected static final RenderStateShard.LightmapStateShard LIGHTMAP = new RenderStateShard.LightmapStateShard(true);
@@ -87,26 +87,14 @@ public class EchoRenderer extends EntityRenderer<EchoEntity> {
     try {
       if (echo.isPlayer()) {
         GameProfile gameProfile = new GameProfile(echo.getPlayerUUID(), echo.getPlayerName());
-        ResourceLocation resourcelocation = DefaultPlayerSkin.getDefaultSkin();
+        ResourceLocation resourcelocation = DefaultPlayerSkin.get(gameProfile.getId()).texture();
         Minecraft minecraft = Minecraft.getInstance();
-        // Check if we have loaded the (texturized) profile before, otherwise we load it and cache it.
-        if (!checkedProfiles.containsKey(gameProfile)) {
-          Property property = (Property) Iterables
-              .getFirst(gameProfile.getProperties().get("textures"), (Object) null);
-          if (property == null) {
-            // The game profile enhanced with texture information.
-            GameProfile newGameProfile = Minecraft.getInstance().getMinecraftSessionService()
-                .fillProfileProperties(gameProfile, true);
-            checkedProfiles.put(gameProfile, newGameProfile);
-          }
-        } else {
-          Map map = minecraft.getSkinManager()
-              .getInsecureSkinInformation(checkedProfiles.get(gameProfile));
-          if (map.containsKey(MinecraftProfileTexture.Type.SKIN)) {
-            resourcelocation = minecraft.getSkinManager().registerTexture(
-                (MinecraftProfileTexture) map.get(MinecraftProfileTexture.Type.SKIN),
-                MinecraftProfileTexture.Type.SKIN);
-          }
+        // 1.21: fetch the textured profile once (async), then let SkinManager load/cache the skin
+        var filled = profileLookups.computeIfAbsent(gameProfile.getId(),
+            id -> net.minecraft.world.level.block.entity.SkullBlockEntity.fetchGameProfile(id));
+        var profile = filled.getNow(java.util.Optional.empty());
+        if (profile.isPresent()) {
+          resourcelocation = minecraft.getSkinManager().getInsecureSkin(profile.get()).texture();
         }
         playerRenderer.setPlayerTexture(resourcelocation);
         playerRenderer.render(innerEntity, entityYaw, partialTicks, matrixStackIn, bufferSub,

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.spirits;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
@@ -40,7 +41,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.PacketDistributor;
+import com.shermansplanet.otherverse.net.Target;
 import org.jetbrains.annotations.NotNull;
 import org.joml.Vector3f;
 import org.slf4j.Logger;
@@ -122,7 +123,7 @@ public class ShrineHelper {
 
     static {
         for (var colorSpirit : Spirits.colorsByDye.entrySet()) {
-            var diffuseColors = colorSpirit.getKey().getTextureDiffuseColors();
+            var diffuseColors = ItemData.diffuseColors(colorSpirit.getKey());
             var particleOptions = switch (colorSpirit.getValue().label()) {
                 case "blue" -> ParticleTypes.UNDERWATER;
                 case "brown" -> ParticleTypes.SOUL;
@@ -261,7 +262,7 @@ public class ShrineHelper {
                     var loc = possibleBlocks.get(level.getRandom().nextInt(possibleBlocks.size()));
                     SmallFireball smallfireball = new SmallFireball(sl,
                             loc.getFirst().getX() + 0.5f, loc.getFirst().getY() + 0.5f, loc.getFirst().getZ() + 0.5f,
-                            loc.getSecond().getStepX(), loc.getSecond().getStepY(), loc.getSecond().getStepZ());
+                            new Vec3(loc.getSecond().getStepX(), loc.getSecond().getStepY(), loc.getSecond().getStepZ()));
                     level.playSound(null, loc.getFirst(), SoundEvents.BLAZE_SHOOT, SoundSource.BLOCKS, 1, 1);
                     sl.addFreshEntity(smallfireball);
                 }
@@ -368,7 +369,7 @@ public class ShrineHelper {
             public int overflowBlock(BlockPos pos, Level level, int amount, boolean simulate) {
                 var bs = level.getBlockState(pos);
                 if (bs.getBlock() instanceof SimpleWaterloggedBlock wb) {
-                    if (!wb.canPlaceLiquid(level, pos, bs, Fluids.WATER)) return 0;
+                    if (!wb.canPlaceLiquid(null, level, pos, bs, Fluids.WATER)) return 0;
                     if (!simulate) wb.placeLiquid(level, pos, bs, Fluids.WATER.getSource(false));
                 } else {
                     if (!bs.isAir() && !level.getFluidState(pos).is(Fluids.FLOWING_WATER)) return 0;
@@ -607,7 +608,7 @@ public class ShrineHelper {
             @Override
             public int overflowBlock(BlockPos pos, Level level, int amount, boolean simulate) {
                 var state = level.getBlockState(pos);
-                if (!(state.getBlock() instanceof BonemealableBlock bb) || !bb.isValidBonemealTarget(level, pos, state, level.isClientSide))
+                if (!(state.getBlock() instanceof BonemealableBlock bb) || !bb.isValidBonemealTarget(level, pos, state))
                     return 0;
                 if (!simulate) {
                     if (!BoneMealItem.applyBonemeal(ItemStack.EMPTY, level, pos, null)) return 0;
@@ -1040,7 +1041,7 @@ public class ShrineHelper {
         if (!overflowBehavior.canRun(amount, overdraw)) return 0;
 
         if (level instanceof ServerLevel && !simulate) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+            OtherversePacketHandler.INSTANCE.send(Target.all(),
                     new OverflowMessage(DiagramManager.getDimensionHash(level), focusPos, spiritType, amount, overdraw));
         }
 
@@ -1107,7 +1108,7 @@ public class ShrineHelper {
                             }
                         }
                     } else if (cc.getItem().is(OtherverseItems.SPINDLE_BLOODY.get())) {
-                        var otherEntity = SympathyManager.getEntityByUniqueId(cc.getItem().getTag().getString("sympathy_target"), sl);
+                        var otherEntity = SympathyManager.getEntityByUniqueId(ItemData.getTag(cc.getItem()).getString("sympathy_target"), sl);
                         if (otherEntity != null) {
                             var spent = overflowBehavior.affectEntity(otherEntity, remainingAmount, overdraw, shrine, simulate);
                             if (firstUse || overflowBehavior.multipleTargets()) {

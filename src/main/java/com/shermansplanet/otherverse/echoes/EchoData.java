@@ -1,9 +1,9 @@
 package com.shermansplanet.otherverse.echoes;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class EchoData {
   private static final String NBTKEY_INNER_ENTITY = "innerEntity";
@@ -39,7 +39,7 @@ public class EchoData {
   }
 
   public void readNBT(CompoundTag tag) {
-    setInnerEntityType(ForgeRegistries.ENTITY_TYPES.getValue(new ResourceLocation(tag.getString(NBTKEY_INNER_ENTITY))));
+    setInnerEntityType(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(tag.getString(NBTKEY_INNER_ENTITY))));
     setPlayerId(tag.getString(NBTKEY_PLAYER_ID));
     setPlayerName(tag.getString(NBTKEY_PLAYER_NAME));
   }
@@ -54,7 +54,7 @@ public class EchoData {
 
   public CompoundTag writeNBT(CompoundTag tag) {
     if (getInnerEntityType() != null)
-      tag.putString(NBTKEY_INNER_ENTITY, ForgeRegistries.ENTITY_TYPES.getKey(getInnerEntityType()).toString());
+      tag.putString(NBTKEY_INNER_ENTITY, BuiltInRegistries.ENTITY_TYPE.getKey(getInnerEntityType()).toString());
     tag.putString(NBTKEY_PLAYER_ID, getPlayerId());
     tag.putString(NBTKEY_PLAYER_NAME, getPlayerName());
     return tag;

@@ -10,7 +10,7 @@ import net.minecraft.world.phys.BlockHitResult;
 
 public class ClaimArrow extends Arrow {
     public ClaimArrow(Level p40513, LivingEntity p40515) {
-        super(p40513, p40515);
+        super(p40513, p40515, new ItemStack(OtherverseItems.CLAIM_ARROW.get(), 1), null);
         setBaseDamage(1);
     }
 

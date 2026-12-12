@@ -1,5 +1,20 @@
 package com.shermansplanet.otherverse.familiar;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.core.component.DataComponents;
+import java.util.List;
+import com.shermansplanet.otherverse.Otherverse;
+import net.minecraft.core.Holder;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import com.shermansplanet.otherverse.OtherverseAttachments;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.*;
 import com.shermansplanet.otherverse.binding.*;
@@ -68,25 +83,21 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.util.ITeleporter;
-import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.*;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.entity.player.PlayerWakeUpEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.entity.*;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import com.shermansplanet.otherverse.net.Target;
 import org.checkerframework.checker.units.qual.C;
 import org.slf4j.Logger;
-import top.theillusivec4.caelus.api.CaelusApi;
 import virtuoel.pehkui.api.ScaleRegistries;
 import virtuoel.pehkui.api.ScaleTypes;
 
@@ -95,11 +106,10 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 
-import static com.shermansplanet.otherverse.implement.ImplementManager.PRACTICE_HANDLER;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class FamiliarManager {
-    private static final UUID FAMILIAR_MODIFIER = UUID.fromString("99183fd5-143f-4404-a5a9-e2154a4a2914");
+    private static final ResourceLocation FAMILIAR_MODIFIER = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "familiar");
 
     private static final String HARBINGER_KEY = "harbinger_timer";
     public static float TETHER_DISTANCE = 16;
@@ -129,10 +139,10 @@ public class FamiliarManager {
                 }
             }
         }
-        for (var attrtype : ForgeRegistries.ATTRIBUTES) {
+        for (var attrtype : BuiltInRegistries.ATTRIBUTE.holders().toList()) {
             var attr = sp.getAttribute(attrtype);
             if (attr == null) continue;
-            attr.removePermanentModifier(FAMILIAR_MODIFIER);
+            attr.removeModifier(FAMILIAR_MODIFIER);
             attr.removeModifier(FAMILIAR_MODIFIER);
         }
         var abilities = sp.getAbilities();
@@ -142,7 +152,7 @@ public class FamiliarManager {
 
     private enum MobBenefitCondition {ANYTIME, UNDERWATER, IN_WATER, DARK, COLD, LIGHT}
 
-    private record MobBenefit(MobBenefitCondition condition, MobEffect effect, int amplifier) {
+    private record MobBenefit(MobBenefitCondition condition, Holder<MobEffect> effect, int amplifier) {
     }
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -255,7 +265,7 @@ public class FamiliarManager {
     }
 
     public static boolean hasCatlikeBlessing(ServerPlayer player) {
-        if (!player.hasEffect(OtherversePotions.FAMILIAR_BLESSING_EFFECT.get())) return false;
+        if (!player.hasEffect(OtherversePotions.FAMILIAR_BLESSING_EFFECT)) return false;
         var t = getFamiliarType(player);
         return Objects.equals(t, EntityType.CAT)
                 || Objects.equals(t, EntityType.OCELOT)
@@ -311,7 +321,6 @@ public class FamiliarManager {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onInteractSpecific(PlayerInteractEvent.EntityInteractSpecific event) {
         if (!trySonicBoom(event.getEntity(), event.getItemStack())) return;
-        event.setResult(Event.Result.ALLOW);
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -319,7 +328,6 @@ public class FamiliarManager {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRightClickDarkness(PlayerInteractEvent.RightClickItem event) {
         if (!trySonicBoom(event.getEntity(), event.getItemStack())) return;
-        event.setResult(Event.Result.ALLOW);
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -339,7 +347,6 @@ public class FamiliarManager {
         if (event.getItemStack().isEmpty()) {
             sp.getInventory().removeItem(event.getItemStack());
         }
-        event.setResult(Event.Result.ALLOW);
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
 
@@ -359,7 +366,6 @@ public class FamiliarManager {
         if (event.getItemStack().isEmpty()) {
             sp.getInventory().removeItem(event.getItemStack());
         }
-        event.setResult(Event.Result.ALLOW);
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -391,7 +397,6 @@ public class FamiliarManager {
         if (event.getItemStack().isEmpty()) {
             sp.getInventory().removeItem(event.getItemStack());
         }
-        event.setResult(Event.Result.ALLOW);
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -407,7 +412,7 @@ public class FamiliarManager {
         sp.addEffect(new MobEffectInstance(MobEffects.JUMP, duration, 1, false, false, false));
         sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false, false));
         sp.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, duration, 0, false, false, false));
-        sp.addEffect(new MobEffectInstance(OtherversePotions.FAMILIAR_BLESSING_EFFECT.get(), duration, 0, false, true, true));
+        sp.addEffect(new MobEffectInstance(OtherversePotions.FAMILIAR_BLESSING_EFFECT, duration, 0, false, true, true));
     }
 
     @SubscribeEvent
@@ -426,14 +431,14 @@ public class FamiliarManager {
         var effect = event.getEffectInstance();
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         if (effect.getEffect() == MobEffects.CONFUSION && hasFamiliarType(sp, Otherverse.TYPHLOTIC_ZOMBIE.get())) {
-            event.setResult(Event.Result.DENY);
+            event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             return;
         }
         if (effect.getEffect() != MobEffects.HUNGER) return;
         if (!hasFamiliarType(sp, EntityType.HUSK) && !hasFamiliarType(sp, EntityType.ZOMBIE) && !hasFamiliarType(sp, Otherverse.TYPHLOTIC_ZOMBIE.get()))
             return;
         sp.addEffect(new MobEffectInstance(MobEffects.SATURATION, effect.getDuration(), effect.getAmplifier()));
-        event.setResult(Event.Result.DENY);
+        event.setResult(MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
     }
 
     @SubscribeEvent
@@ -448,7 +453,7 @@ public class FamiliarManager {
         sp.addEffect(new MobEffectInstance(MobEffects.JUMP, duration, 1, false, false, false));
         sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false, false));
         sp.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, duration, 0, false, false, false));
-        sp.addEffect(new MobEffectInstance(OtherversePotions.FAMILIAR_BLESSING_EFFECT.get(), duration, 0, false, true, true));
+        sp.addEffect(new MobEffectInstance(OtherversePotions.FAMILIAR_BLESSING_EFFECT, duration, 0, false, true, true));
     }
 
     public static void makeFamiliar(LivingEntity entity, Player player) {
@@ -466,18 +471,18 @@ public class FamiliarManager {
             ach.setChest(true);
         }
         if (entity.getType() == EntityType.HORSE) {
-            for (var attr : new Attribute[]{Attributes.MAX_HEALTH, Attributes.MOVEMENT_SPEED, Attributes.JUMP_STRENGTH}) {
+            for (var attr : List.<Holder<Attribute>>of(Attributes.MAX_HEALTH, Attributes.MOVEMENT_SPEED, Attributes.JUMP_STRENGTH)) {
                 entity.getAttribute(attr).setBaseValue(entity.getAttribute(attr).getBaseValue() * 2);
             }
         }
 
         CompoundTag tag = new CompoundTag();
         tag.putString("practitioner", practitioner);
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new BindingUpdateMessage(mob, BindingUpdateMessage.BindingUpdateType.FAMILIAR, tag, BindingUpdateMessage.BindingType.FAMILIAR, false));
 
         var familiarTag = IdolItem.mobToTag(mob);
-        player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> practice.setFamiliar(familiarTag, sp));
+        OtherverseAttachments.practice(player).ifPresent(practice -> practice.setFamiliar(familiarTag, sp));
         mob.playAmbientSound();
 
         var spiritType = MobBindingInfluenceUtils.mobSpirits.get(mob.getType());
@@ -502,8 +507,7 @@ public class FamiliarManager {
     }
 
     @SubscribeEvent
-    public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
+    public static void tick(ServerTickEvent.Post event) {
         if (playersToUpdate.isEmpty()) return;
         for (var player : playersToUpdate) {
             updateAbilities(player);
@@ -512,31 +516,30 @@ public class FamiliarManager {
     }
 
     @SubscribeEvent
-    public static void tick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        var abilities = event.player.getAbilities();
+    public static void tick(PlayerTickEvent.Post event) {
+        var abilities = event.getEntity().getAbilities();
         if (!abilities.instabuild && abilities.flying && abilities.getFlyingSpeed() < 0.04f) {
-            event.player.push(0, -0.01f, 0);
+            event.getEntity().push(0, -0.01f, 0);
         }
-        var type = getFamiliarType(event.player);
+        var type = getFamiliarType(event.getEntity());
         if (type == null) return;
-        if (type.equals(EntityType.CHICKEN) && !event.player.isCrouching()) {
-            var dm = event.player.getDeltaMovement();
-            event.player.setDeltaMovement(dm.x, Math.max(dm.y, -0.1f), dm.z);
-            event.player.hasImpulse = true;
-        } else if (type.equals(EntityType.PARROT) && !event.player.getAbilities().flying) {
-            var inv = event.player.getInventory();
+        if (type.equals(EntityType.CHICKEN) && !event.getEntity().isCrouching()) {
+            var dm = event.getEntity().getDeltaMovement();
+            event.getEntity().setDeltaMovement(dm.x, Math.max(dm.y, -0.1f), dm.z);
+            event.getEntity().hasImpulse = true;
+        } else if (type.equals(EntityType.PARROT) && !event.getEntity().getAbilities().flying) {
+            var inv = event.getEntity().getInventory();
             var heaviness = inv.items.size() / (float) inv.getContainerSize();
-            event.player.push(0, -0.01f * heaviness, 0);
+            event.getEntity().push(0, -0.01f * heaviness, 0);
         } else if (type.equals(EntityType.STRIDER)) {
-            event.player.clearFire();
-            var pos = event.player.position().add(0, 0.5f, 0);
-            if (event.player.level().getBlockState(BlockPos.containing(pos)).is(Blocks.LAVA)) {
-                event.player.push(0, 0.1f, 0);
+            event.getEntity().clearFire();
+            var pos = event.getEntity().position().add(0, 0.5f, 0);
+            if (event.getEntity().level().getBlockState(BlockPos.containing(pos)).is(Blocks.LAVA)) {
+                event.getEntity().push(0, 0.1f, 0);
             }
         }
 
-        if (!(event.player instanceof ServerPlayer sp)) return;
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
 
         if (type.equals(EntityType.DROWNED)) {
             if (sp.getAirSupply() < 0) {
@@ -561,9 +564,9 @@ public class FamiliarManager {
             var hasModifiers = attr.getModifier(FAMILIAR_MODIFIER) != null;
             var shouldHaveModifiers = sp.isCrouching();
             if (hasModifiers && !shouldHaveModifiers) {
-                attr.removePermanentModifier(FAMILIAR_MODIFIER);
+                attr.removeModifier(FAMILIAR_MODIFIER);
             } else if (!hasModifiers && shouldHaveModifiers) {
-                attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 1, AttributeModifier.Operation.MULTIPLY_TOTAL));
+                attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 1, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
             }
         }
 
@@ -580,7 +583,7 @@ public class FamiliarManager {
             var targetCount = hp > 0.5f ? 0 : hp > 0.25f ? 2 : 8;
             if (targetCount > 0) maintainSwarm(sp, type, targetCount);
         } else if (type.equals(EntityType.PIG)) {
-            if (sp.getVehicle() instanceof Pig && sp.serverLevel().dimensionTypeId().location().getPath().equals("the_nether")) {
+            if (sp.getVehicle() instanceof Pig && sp.serverLevel().dimensionTypeRegistration().unwrapKey().orElseThrow().location().getPath().equals("the_nether")) {
                 maintainSwarm(sp, EntityType.PIGLIN_BRUTE, 1);
             }
         }
@@ -610,7 +613,7 @@ public class FamiliarManager {
                 } else {
                     var dir = sp.getLookAngle().scale(2.5f);
                     data.putInt(HARBINGER_KEY, sp.getRandom().nextInt(12000));
-                    DragonFireball dragonFireball = new DragonFireball(sp.serverLevel(), sp, dir.x, dir.y, dir.z);
+                    DragonFireball dragonFireball = new DragonFireball(sp.serverLevel(), sp, new Vec3(dir.x, dir.y, dir.z));
                     dragonFireball.setPos(sp.getEyePosition());
                     sp.serverLevel().addFreshEntity(dragonFireball);
                 }
@@ -640,9 +643,9 @@ public class FamiliarManager {
             }
         } else if (type.equals(EntityType.PHANTOM)) {
             if (!Otherverse.isDay(sp.server.overworld())) {
-                var attr = sp.getAttribute(CaelusApi.getInstance().getFlightAttribute());
+                var attr = sp.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
                 attr.removeModifier(FAMILIAR_MODIFIER);
-                attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 1, AttributeModifier.Operation.ADDITION));
+                attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 1, AttributeModifier.Operation.ADD_VALUE));
             }
         } else if (type.equals(EntityType.SNOW_GOLEM)) {
             if (sp.getRandom().nextInt(20) == 0
@@ -668,28 +671,28 @@ public class FamiliarManager {
             var isFullMoon = sp.serverLevel().isNight() && sp.serverLevel().getMoonPhase() == 0;
             var hasAttr = sp.getAttribute(Attributes.MAX_HEALTH).getModifier(FAMILIAR_MODIFIER) != null;
             if (isFullMoon != hasAttr) {
-                for (var attrName : new Attribute[]{Attributes.ATTACK_KNOCKBACK, Attributes.ATTACK_DAMAGE, Attributes.MOVEMENT_SPEED, Attributes.MAX_HEALTH, Attributes.KNOCKBACK_RESISTANCE}) {
+                for (var attrName : List.<Holder<Attribute>>of(Attributes.ATTACK_KNOCKBACK, Attributes.ATTACK_DAMAGE, Attributes.MOVEMENT_SPEED, Attributes.MAX_HEALTH, Attributes.KNOCKBACK_RESISTANCE)) {
                     var attr = sp.getAttribute(attrName);
-                    attr.removePermanentModifier(FAMILIAR_MODIFIER);
+                    attr.removeModifier(FAMILIAR_MODIFIER);
                     if (isFullMoon) {
-                        attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 0.5F, AttributeModifier.Operation.MULTIPLY_TOTAL));
+                        attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 0.5F, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                     }
                 }
             }
         } else if (type.equals(EntityType.STRIDER)) {
             var positionBelow = sp.position().add(0, -0.5f, 0);
-            var inLava = sp.serverLevel().getFluidState(BlockPos.containing(positionBelow)).getFluidType() == ForgeMod.LAVA_TYPE.get();
+            var inLava = sp.serverLevel().getFluidState(BlockPos.containing(positionBelow)).getFluidType() == NeoForgeMod.LAVA_TYPE.value();
             var attr = sp.getAttribute(Attributes.MOVEMENT_SPEED);
-            attr.removePermanentModifier(FAMILIAR_MODIFIER);
+            attr.removeModifier(FAMILIAR_MODIFIER);
             if (inLava) {
-                attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 0.8F, AttributeModifier.Operation.MULTIPLY_TOTAL));
+                attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 0.8F, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 if (sp.serverLevel().getGameTime() % checkInterval * 3 == 0) {
                     sp.heal(1);
                 }
             }
         }
 
-        if (sp.isInWaterOrRain() && !sp.hasEffect(OtherversePotions.WATER_RESISTANCE.get()) && ((type.fireImmune() && !type.equals(EntityType.WARDEN)) || type.equals(EntityType.ENDERMAN))) {
+        if (sp.isInWaterOrRain() && !sp.hasEffect(OtherversePotions.WATER_RESISTANCE) && ((type.fireImmune() && !type.equals(EntityType.WARDEN)) || type.equals(EntityType.ENDERMAN))) {
             if (sp.isInWater() || !sp.hasItemInSlot(EquipmentSlot.HEAD) || sp.getRandom().nextInt(20) == 0) {
                 var demesne = DemesnesManager.getData(sp.serverLevel(), sp.blockPosition());
                 if (demesne == null || demesne.getPerkLevel(DemesnesManager.DemesnePerk.PROTECTION) == 0 || !demesne.hasSanction(DemesnesManager.DemesnePerk.SANCTION_BUILD, sp)) {
@@ -714,7 +717,7 @@ public class FamiliarManager {
         }
         var mobInstance = getMobInstance(sp.serverLevel(), type);
         if (mobInstance != null) {
-            if (mobInstance.getMobType() == MobType.WATER && !mobInstance.canDrownInFluidType(ForgeMod.WATER_TYPE.get())) {
+            if (mobInstance.getType().is(EntityTypeTags.AQUATIC) && !mobInstance.canDrownInFluidType(NeoForgeMod.WATER_TYPE.value())) {
                 benefits.add(new MobBenefit(MobBenefitCondition.UNDERWATER, MobEffects.WATER_BREATHING, 0));
             }
         }
@@ -766,7 +769,7 @@ public class FamiliarManager {
 
     private static void maintainSwarm(ServerPlayer sp, EntityType<? extends LivingEntity> type, int targetCount) {
         if (type == EntityType.WOLF) {
-            if (sp.serverLevel().dimensionTypeId().location().getPath().equals("overworld")) {
+            if (sp.serverLevel().dimensionTypeRegistration().unwrapKey().orElseThrow().location().getPath().equals("overworld")) {
                 var phase = sp.serverLevel().getMoonPhase();
                 targetCount = (new int[]{9, 7, 5, 3, 1, 3, 5, 7})[phase];
             } else {
@@ -834,7 +837,7 @@ public class FamiliarManager {
 
     @SubscribeEvent
     public static void onEat(LivingEntityUseItemEvent.Finish event) {
-        if (!(event.getEntity() instanceof ServerPlayer sp) || !hasFamiliarType(sp, Otherverse.TYPHLOTIC_ZOMBIE.get()) || !event.getItem().isEdible())
+        if (!(event.getEntity() instanceof ServerPlayer sp) || !hasFamiliarType(sp, Otherverse.TYPHLOTIC_ZOMBIE.get()) || !event.getItem().has(DataComponents.FOOD))
             return;
         if (SpiritLabeler.SPIRIT_TYPE_OF.data == null) return;
         var spirits = SpiritLabeler.getSpiritsFor(event.getItem().getItem());
@@ -872,18 +875,18 @@ public class FamiliarManager {
 
         if (type.equals(EntityType.HOGLIN) || type.equals(EntityType.RAVAGER)) {
             var attr = player.getAttribute(Attributes.ATTACK_KNOCKBACK);
-            attr.removePermanentModifier(FAMILIAR_MODIFIER);
-            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 1.0D, AttributeModifier.Operation.ADDITION));
+            attr.removeModifier(FAMILIAR_MODIFIER);
+            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 1.0D, AttributeModifier.Operation.ADD_VALUE));
             attr = player.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
-            attr.removePermanentModifier(FAMILIAR_MODIFIER);
-            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 0.6D, AttributeModifier.Operation.ADDITION));
+            attr.removeModifier(FAMILIAR_MODIFIER);
+            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 0.6D, AttributeModifier.Operation.ADD_VALUE));
         } else if (type.equals(EntityType.IRON_GOLEM)) {
             var attr = player.getAttribute(Attributes.ARMOR);
-            attr.removePermanentModifier(FAMILIAR_MODIFIER);
-            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 15.0D, AttributeModifier.Operation.ADDITION));
+            attr.removeModifier(FAMILIAR_MODIFIER);
+            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 15.0D, AttributeModifier.Operation.ADD_VALUE));
             attr = player.getAttribute(Attributes.ARMOR_TOUGHNESS);
-            attr.removePermanentModifier(FAMILIAR_MODIFIER);
-            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 1.0D, AttributeModifier.Operation.ADDITION));
+            attr.removeModifier(FAMILIAR_MODIFIER);
+            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 1.0D, AttributeModifier.Operation.ADD_VALUE));
         }
 
         var abilities = player.getAbilities();
@@ -894,7 +897,7 @@ public class FamiliarManager {
         if (flyingMobs.contains(type)) {
             if (ruinsMobs.contains(type) && !RuinsManager.isInRuins(player)) {
                 if (type.equals(Otherverse.BANSHEE.get())) {
-                    var attr = player.getAttribute(CaelusApi.getInstance().getFlightAttribute());
+                    var attr = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
                     attr.removeModifier(FAMILIAR_MODIFIER);
                 } else {
                     abilities.mayfly = false;
@@ -903,16 +906,16 @@ public class FamiliarManager {
                 }
             } else {
                 if (type.equals(EntityType.ENDER_DRAGON) || type.equals(EntityType.PHANTOM) || type.equals(EntityType.PARROT) || type.equals(Otherverse.BANSHEE.get())) {
-                    var attr = player.getAttribute(CaelusApi.getInstance().getFlightAttribute());
+                    var attr = player.getAttribute(NeoForgeMod.CREATIVE_FLIGHT);
                     attr.removeModifier(FAMILIAR_MODIFIER);
                     if (type.equals(EntityType.PHANTOM)) {
                         ServerStatsCounter serverstatscounter = player.getStats();
                         int j = Mth.clamp(serverstatscounter.getValue(Stats.CUSTOM.get(Stats.TIME_SINCE_REST)), 1, Integer.MAX_VALUE);
                         if (j > 20 * 60 * 10) {
-                            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 1, AttributeModifier.Operation.ADDITION));
+                            attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 1, AttributeModifier.Operation.ADD_VALUE));
                         }
                     } else {
-                        attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, "Familiar", 1, AttributeModifier.Operation.ADDITION));
+                        attr.addPermanentModifier(new AttributeModifier(FAMILIAR_MODIFIER, 1, AttributeModifier.Operation.ADD_VALUE));
                     }
                 } else {
                     abilities.mayfly = true;
@@ -928,7 +931,7 @@ public class FamiliarManager {
 
     public static CompoundTag getFamiliarData(Player player) {
         AtomicReference<CompoundTag> tag = new AtomicReference<>(new CompoundTag());
-        player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> {
+        OtherverseAttachments.practice(player).ifPresent(practice -> {
             tag.set(practice.getFamiliarData());
         });
         return tag.get();
@@ -944,7 +947,7 @@ public class FamiliarManager {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent e) {
+    public static void clientTick(ClientTickEvent.Post e) {
         if (!Keybindings.KEY_FAMILIAR.consumeClick()) return;
         var mc = Minecraft.getInstance();
         var player = mc.player;
@@ -961,7 +964,7 @@ public class FamiliarManager {
             entity.discard();
         }
 
-        var e = type.create(level, mobData, null, BlockPos.containing(spawnPos),
+        var e = type.create(level, null, BlockPos.containing(spawnPos),
                 MobSpawnType.MOB_SUMMONED, false, false);
         e.load(mobData.getCompound("EntityTag"));
         e.setPos(spawnPos);
@@ -970,7 +973,7 @@ public class FamiliarManager {
         addMobToLevel(e, level);
 
         if (tag.contains("held_item") && e instanceof LivingEntity le) {
-            BindingManager.setHeldItem(le, ItemStack.of(tag.getCompound("held_item")));
+            BindingManager.setHeldItem(le, ItemStack.parseOptional(level.registryAccess(), tag.getCompound("held_item")));
         }
 
         return e;
@@ -1008,13 +1011,13 @@ public class FamiliarManager {
                 }
             }
             if (mob instanceof Zombie) {
-                for (var atype : ForgeRegistries.ATTRIBUTES.getValues()) {
+                for (var atype : BuiltInRegistries.ATTRIBUTE.holders().toList()) {
                     if (!mob.getAttributes().hasAttribute(atype)) continue;
                     var attr = mob.getAttribute(atype);
                     if (attr == null) continue;
                     var toRemove = new ArrayList<AttributeModifier>();
                     for (var mod : attr.getModifiers()) {
-                        if (mod.getName().equals("Random spawn bonus") || mod.getName().equals("Random zombie-spawn bonus") || mod.getName().equals("Leader zombie bonus")) {
+                        if (mod.id().getPath().equals("random_spawn_bonus") || mod.id().getPath().equals("zombie_random_spawn_bonus") || mod.id().getPath().equals("leader_zombie_bonus")) {
                             toRemove.add(mod);
                         }
                     }
@@ -1037,7 +1040,7 @@ public class FamiliarManager {
             var mobData = familiarData.getCompound("mob_data");
             var entityTag = mobData.getCompound("EntityTag");
             var data = DiagramManager.getOrCreateLevelData(player.getServer().overworld());
-            var forgeData = entityTag.getCompound("ForgeData");
+            var forgeData = entityTag.getCompound("NeoForgeData");
             if (forgeData.contains("bindingId")) {
                 var binding = data.bindingsById.get(forgeData.getUUID("bindingId"));
                 if (binding != null) {
@@ -1047,9 +1050,9 @@ public class FamiliarManager {
                         var hp = entityTag.getFloat("Health");
                         if (hp <= 0f) break;
                         var mob = (Mob) type.create(level);
-                        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.MOB_SUMMONED, null, entityTag);
+                        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.MOB_SUMMONED, null);
                         var listTag = entityTag.getList("Pos", 6);
-                        EntityType.updateCustomEntityTag(level, player, mob, mobData);
+                        EntityType.updateCustomEntityTag(level, player, mob, net.minecraft.world.item.component.CustomData.of(mobData.getCompound("EntityTag")));
                         addMobToLevel(mob, level);
                         break;
                     }
@@ -1107,7 +1110,7 @@ public class FamiliarManager {
             var entity = level.getEntity(id);
             if (!(entity instanceof Mob mob)) continue;
             var familiarTag = IdolItem.mobToTag(mob);
-            player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> practice.setFamiliar(familiarTag, player));
+            OtherverseAttachments.practice(player).ifPresent(practice -> practice.setFamiliar(familiarTag, player));
             entity.discard();
             LOGGER.debug("UNLOADING FAMILIAR");
         }
@@ -1125,7 +1128,7 @@ public class FamiliarManager {
             return;
         }
         var familiarTag = IdolItem.mobToTag(mob);
-        player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> {
+        OtherverseAttachments.practice(player).ifPresent(practice -> {
             var familiarData = practice.getFamiliarData();
             if (familiarData.isEmpty()) return;
             EntityType<LivingEntity> type = (EntityType<LivingEntity>) getEntityTypeFromTag(familiarData);
@@ -1194,7 +1197,7 @@ public class FamiliarManager {
             } else {
                 entityTag.putFloat("Health", maxHp);
                 entityTag.putShort("DeathTime", (short) 0);
-                player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> practice.setFamiliar(familiarData, player));
+                OtherverseAttachments.practice(player).ifPresent(practice -> practice.setFamiliar(familiarData, player));
                 revived = true;
                 if (type.equals(EntityType.VEX)) {
                     entityTag.putInt("LifeTicks", 60 * (30 + player.getRandom().nextInt(90)));
@@ -1202,7 +1205,7 @@ public class FamiliarManager {
                     for (var i = 0; i < 6; i++) {
                         Vex vex = EntityType.VEX.create(player.serverLevel());
                         vex.moveTo(spawnBlock, 0.0F, 0.0F);
-                        vex.finalizeSpawn(player.serverLevel(), player.serverLevel().getCurrentDifficultyAt(spawnBlock), MobSpawnType.MOB_SUMMONED, (SpawnGroupData) null, (CompoundTag) null);
+                        vex.finalizeSpawn(player.serverLevel(), player.serverLevel().getCurrentDifficultyAt(spawnBlock), MobSpawnType.MOB_SUMMONED, (SpawnGroupData) null);
                         vex.setBoundOrigin(spawnBlock);
                         vex.setLimitedLife(20 * (30 + player.getRandom().nextInt(90)));
                         player.level().addFreshEntity(vex);
@@ -1219,7 +1222,7 @@ public class FamiliarManager {
         }
 
         var data = DiagramManager.getOrCreateLevelData(player.getServer().overworld());
-        var bindingId = entityTag.getCompound("ForgeData").getUUID("bindingId");
+        var bindingId = entityTag.getCompound("NeoForgeData").getUUID("bindingId");
         var binding = data.bindingsById.get(bindingId);
         var level = player.serverLevel();
         if (binding != null) {
@@ -1244,7 +1247,7 @@ public class FamiliarManager {
             hitList.add(id);
             data.savedData.setDirty();
             entityTag.putUUID("UUID", UUID.randomUUID());
-            player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> {
+            OtherverseAttachments.practice(player).ifPresent(practice -> {
                 practice.setFamiliar(familiarData, player);
             });
             entity = makeMobFromTag(type, familiarData, spawnPos, level);
@@ -1350,7 +1353,6 @@ public class FamiliarManager {
         }
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (event.getItemStack().is(Items.SHEARS) && FamiliarManager.hasFamiliarType(player, EntityType.MOOSHROOM)) {
-            event.setResult(Event.Result.ALLOW);
             player.hurt(sl.damageSources().magic(), 1);
             var dropped = player.getRandom().nextInt(4) + 1;
             var mushroomList = player.level().dimensionType().bedWorks()
@@ -1364,7 +1366,6 @@ public class FamiliarManager {
             return;
         }
         if (tryWitherShoot(player, event.getItemStack())) {
-            event.setResult(Event.Result.ALLOW);
             event.setCancellationResult(InteractionResult.SUCCESS);
             event.setCanceled(true);
             return;
@@ -1380,24 +1381,23 @@ public class FamiliarManager {
         var cooldown = hasDragonFamiliar ? 200 : hasGhastFamiliar ? 100 : hasBlazeFamiliar ? 60 : 300;
         if (isImplement) cooldown = cooldown / 5;
         player.getCooldowns().addCooldown(Items.FLINT_AND_STEEL, cooldown);
-        event.setResult(Event.Result.ALLOW);
         var dir = player.getLookAngle().scale(2.5f);
         if (hasDragonFamiliar) {
             player.getPersistentData().putInt(HARBINGER_KEY, 24000 + player.getRandom().nextInt(12000));
-            DragonFireball dragonFireball = new DragonFireball(sl, player, dir.x, dir.y, dir.z);
+            DragonFireball dragonFireball = new DragonFireball(sl, player, new Vec3(dir.x, dir.y, dir.z));
             dragonFireball.setPos(player.getEyePosition());
             sl.addFreshEntity(dragonFireball);
-            event.getItemStack().hurtAndBreak(7, player, (p) -> p.broadcastBreakEvent(event.getHand()));
+            event.getItemStack().hurtAndBreak(7, player, LivingEntity.getSlotForHand(event.getHand()));
         } else if (hasGhastFamiliar) {
-            LargeFireball fireball = new LargeFireball(sl, player, dir.x, dir.y, dir.z, 1);
+            LargeFireball fireball = new LargeFireball(sl, player, new Vec3(dir.x, dir.y, dir.z), 1);
             fireball.setPos(player.getEyePosition());
             sl.addFreshEntity(fireball);
-            event.getItemStack().hurtAndBreak(3, player, (p) -> p.broadcastBreakEvent(event.getHand()));
+            event.getItemStack().hurtAndBreak(3, player, LivingEntity.getSlotForHand(event.getHand()));
         } else {
-            SmallFireball smallfireball = new SmallFireball(sl, player, dir.x, dir.y, dir.z);
+            SmallFireball smallfireball = new SmallFireball(sl, player, new Vec3(dir.x, dir.y, dir.z));
             smallfireball.setPos(player.getEyePosition());
             sl.addFreshEntity(smallfireball);
-            event.getItemStack().hurtAndBreak(1, player, (p) -> p.broadcastBreakEvent(event.getHand()));
+            event.getItemStack().hurtAndBreak(1, player, LivingEntity.getSlotForHand(event.getHand()));
         }
     }
 
@@ -1415,14 +1415,13 @@ public class FamiliarManager {
         double d3 = player.getLookAngle().x;
         double d4 = player.getLookAngle().y;
         double d5 = player.getLookAngle().z;
-        WitherSkull witherskull = new WitherSkull(player.level(), player, d3, d4, d5);
+        WitherSkull witherskull = new WitherSkull(player.level(), player, new Vec3(d3, d4, d5));
         witherskull.setOwner(player);
         witherskull.setDangerous(true);
         witherskull.setPosRaw(d0, d1, d2);
         var power = player.getLookAngle().normalize().scale(0.5f);
-        witherskull.xPower = power.x;
-        witherskull.yPower = power.y;
-        witherskull.zPower = power.z;
+        witherskull.accelerationPower = power.length();
+        witherskull.setDeltaMovement(power);
         sp.serverLevel().addFreshEntity(witherskull);
 
         if (!player.getAbilities().instabuild) {
@@ -1440,8 +1439,8 @@ public class FamiliarManager {
         var player = event.getEntity();
         if (!hasFamiliarType(player, EntityType.CREEPER)) return;
         var itemstack = event.getItemStack();
-        if (itemstack.hasTag() && itemstack.getTag().contains("implement_max_uses")) {
-            var tag = itemstack.getTag();
+        if (ItemData.hasTag(itemstack) && ItemData.getTag(itemstack).contains("implement_max_uses")) {
+            var tag = ItemData.getTag(itemstack);
             var newAmount = tag.getInt("implement_remaining_uses") - 1;
             tag.putInt("implement_remaining_uses", newAmount);
             if (newAmount <= 0) {
@@ -1480,7 +1479,7 @@ public class FamiliarManager {
     }
 
     @SubscribeEvent
-    public static void onHurt(LivingHurtEvent event) {
+    public static void onHurt(LivingIncomingDamageEvent event) {
         if (event.getEntity() instanceof Player p && event.getSource().is(DamageTypes.FALL)) {
             var scale = ScaleTypes.BASE.getScaleData(p).getScale();
             var newAmount = event.getAmount() * scale + 1 - 1f / scale;
@@ -1490,7 +1489,7 @@ public class FamiliarManager {
     }
 
     @SubscribeEvent
-    public static void onHurt(LivingAttackEvent event) {
+    public static void onAttacked(LivingIncomingDamageEvent event) {
         if (event.getSource().getEntity() instanceof Player p) {
             var type = getFamiliarType(p);
             if (type != null) {
@@ -1510,7 +1509,7 @@ public class FamiliarManager {
                 } else if (type.equals(EntityType.GOAT)) {
                     var diff = event.getEntity().position().subtract(p.position());
                     var len = diff.length();
-                    if (len < p.getEntityReach()) {
+                    if (len < p.entityInteractionRange()) {
                         diff = diff.scale(event.getAmount() / len / 2);
                         diff = diff.add(p.getDeltaMovement());
                         p.setDeltaMovement(Vec3.ZERO);
@@ -1521,7 +1520,7 @@ public class FamiliarManager {
                 } else if (type.equals(EntityType.HOGLIN)) {
                     var diff = event.getEntity().position().subtract(p.position());
                     var len = diff.length();
-                    if (len < p.getEntityReach()) {
+                    if (len < p.entityInteractionRange()) {
                         event.getEntity().push(0, event.getAmount() / 4, 0);
                         event.getEntity().setOnGround(false);
                     }
@@ -1559,15 +1558,8 @@ public class FamiliarManager {
         } else if (familiarType.equals(EntityType.ENDER_DRAGON) && event.getSource().is(DamageTypes.FELL_OUT_OF_WORLD)) {
             if(!RuinsManager.isInRuins(sp)) {
                 var end = sp.getServer().getLevel(Level.END);
-                sp.changeDimension(end, new ITeleporter() {
-                    @Override
-                    public Entity placeEntity(Entity entity, ServerLevel currentWorld, ServerLevel destWorld, float yaw, Function<Boolean, Entity> repositionEntity) {
-                        var y = end.getMaxBuildHeight();
-                        var e = ITeleporter.super.placeEntity(entity, currentWorld, destWorld, yaw, repositionEntity);
-                        e.moveTo(0.5f, y, 0.5f);
-                        return e;
-                    }
-                });
+                sp.changeDimension(new DimensionTransition(end, new Vec3(0.5f, end.getMaxBuildHeight(), 0.5f),
+                        sp.getDeltaMovement(), sp.getYRot(), sp.getXRot(), DimensionTransition.DO_NOTHING));
             }
         } else if (familiarType.equals(EntityType.FROG) && event.getSource().is(DamageTypes.FALL) && sp.getPersistentData().getBoolean("frogfall")) {
             event.setCanceled(true);
@@ -1587,7 +1579,7 @@ public class FamiliarManager {
             event.setCanceled(true);
         } else if (familiarType.equals(EntityType.STRIDER) && event.getSource().is(DamageTypes.FALL)) {
             var positionBelow = sp.position().add(0, -0.5f, 0);
-            var inLava = sp.serverLevel().getFluidState(BlockPos.containing(positionBelow)).getFluidType() == ForgeMod.LAVA_TYPE.get();
+            var inLava = sp.serverLevel().getFluidState(BlockPos.containing(positionBelow)).getFluidType() == NeoForgeMod.LAVA_TYPE.value();
             if (inLava) event.setCanceled(true);
         } else if (familiarType.equals(Otherverse.GUEST.get()) && event.getSource().getEntity() instanceof LivingEntity le && sp.getLastHurtMob() != le && le.getLastHurtByMob() != sp) {
             for (var e : sp.serverLevel().getEntities(le, le.getBoundingBox().inflate(32))) {
@@ -1639,8 +1631,8 @@ public class FamiliarManager {
                 var price = possibleTransfusion.price();
                 for (var itemstack : player.getInventory().items) {
                     if (itemstack == null) continue;
-                    if (itemstack.hasTag() && itemstack.getOrCreateTag().contains("hallow")) {
-                        var hallowTag = itemstack.getOrCreateTag().getCompound("hallow");
+                    if (ItemData.hasTag(itemstack) && ItemData.getOrCreateTag(itemstack).contains("hallow")) {
+                        var hallowTag = ItemData.getOrCreateTag(itemstack).getCompound("hallow");
                         var spiritType = MobBindingInfluenceUtils.mobSpirits.get(et);
                         if (hallowTag.getString("spirit_type").equals(spiritType.label())) {
                             var drain = Math.min(price, hallowTag.getInt("spirit_count"));
@@ -1717,7 +1709,7 @@ public class FamiliarManager {
 
             contractTag.put("Task_0", taskTag);
         } else if (player.getMainHandItem().is(OtherverseItems.CONTRACT.get())) {
-            contractTag = player.getMainHandItem().getTag().getCompound("contract");
+            contractTag = ItemData.getTag(player.getMainHandItem()).getCompound("contract");
             taskTag.putString("type", "put");
             if (!player.getOffhandItem().isEmpty()) {
                 taskTag.putInt("filter_0", Item.getId(player.getOffhandItem().getItem()));
@@ -1730,14 +1722,14 @@ public class FamiliarManager {
         }
 
         ItemStack contract = OtherverseItems.CONTRACT.get().getDefaultInstance();
-        contract.getOrCreateTag().put("contract", contractTag);
+        ItemData.getOrCreateTag(contract).put("contract", contractTag);
         player.setItemInHand(InteractionHand.MAIN_HAND, contract);
         player.level().playSound(null, player, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 1f, 1f);
         return true;
     }
 
     public static EntityType<?> getEntityTypeFromTag(CompoundTag tag) {
-        return ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.fromNamespaceAndPath(tag.getString("entity_type_namespace"), tag.getString("entity_type_path")));
+        return BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.fromNamespaceAndPath(tag.getString("entity_type_namespace"), tag.getString("entity_type_path")));
     }
 
     public static boolean isFamiliar(Entity entity) {
@@ -1760,9 +1752,9 @@ public class FamiliarManager {
     }
 
     public static InteractionResult onNameTagClick(ItemStack stack, Player player, LivingEntity entity) {
-        if (!stack.hasCustomHoverName()) {
+        if (!stack.has(DataComponents.CUSTOM_NAME)) {
             if (player.isCreative()) {
-                stack.setHoverName(Component.translatable("otherverse.familiar.default_name"));
+                stack.set(DataComponents.CUSTOM_NAME, Component.translatable("otherverse.familiar.default_name"));
             } else {
                 return InteractionResult.PASS;
             }

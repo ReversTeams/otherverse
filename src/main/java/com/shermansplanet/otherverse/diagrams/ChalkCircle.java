@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.diagrams;
+import net.minecraft.core.HolderLookup;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -23,23 +25,19 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.item.BowlFoodItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.extensions.IForgeBlockEntity;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
+import net.neoforged.neoforge.common.extensions.IBlockEntityExtension;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IForgeBlockEntity, MenuProvider {
+public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IBlockEntityExtension, MenuProvider {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -56,7 +54,6 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     public String inscription = "";
     private boolean enqueuedUpdate = false;
 
-    LazyOptional<IItemHandler> inventoryHandlerLazyOptional = LazyOptional.of(() -> this);
 
     public ChalkCircle(BlockPos pos, BlockState state) {
         super(Otherverse.CHALK_CIRCLE.get(), pos, state);
@@ -76,16 +73,7 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
         markUpdated();
     }
 
-    @Override
-    public <T> @NotNull LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
-        return ForgeCapabilities.ITEM_HANDLER.orEmpty(cap, inventoryHandlerLazyOptional);
-    }
 
-    @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        inventoryHandlerLazyOptional.invalidate();
-    }
 
     public void markUpdated(BlockState state) {
         this.setChanged();
@@ -106,10 +94,10 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         if (item != ItemStack.EMPTY) {
-            tag.put("CircleItem", item.save(new CompoundTag()));
+            tag.put("CircleItem", item.save(registries));
             tag.putDouble("Angle", angleDegrees);
         }
         if (diagram != null) {
@@ -130,8 +118,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         item = ItemStack.EMPTY;
         if (tag.contains("DiagramPrimaryX")) {
             diagramPrimary = new BlockPos(
@@ -144,7 +132,7 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
         }
         if (tag.contains("CircleItem")) {
             CompoundTag compoundtag = tag.getCompound("CircleItem");
-            item = compoundtag.isEmpty() ? ItemStack.EMPTY : ItemStack.of(compoundtag);
+            item = compoundtag.isEmpty() ? ItemStack.EMPTY : ItemStack.parseOptional(registries, compoundtag);
             angleDegrees = tag.getDouble("Angle");
         }
         if (diagram != null && level != null && level.isClientSide()) {
@@ -167,9 +155,9 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        saveAdditional(tag);
+        saveAdditional(tag, registries);
         return tag;
     }
 
@@ -179,12 +167,12 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        load(tag);
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        loadAdditional(tag, registries);
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt, HolderLookup.Provider registries) {
         CompoundTag tag = pkt.getTag();
         if (tag == null) {
             item = ItemStack.EMPTY;
@@ -193,7 +181,7 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
             player = "";
             inscription = "";
         } else {
-            load(tag);
+            loadAdditional(tag, registries);
         }
     }
 
@@ -217,8 +205,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
             return stack;
         }
         if (!simulate) {
-            if (stack.is(OtherverseItems.IDOL.get()) && stack.getTag().getString("material").equals("otherverse:cinnabar_block") && level instanceof ServerLevel sl) {
-                FamiliarManager.makeMobFromTag(IdolItem.getType(stack), stack.getTag(), getCenter(), sl);
+            if (stack.is(OtherverseItems.IDOL.get()) && ItemData.getTag(stack).getString("material").equals("otherverse:cinnabar_block") && level instanceof ServerLevel sl) {
+                FamiliarManager.makeMobFromTag(IdolItem.getType(stack), ItemData.getTag(stack), getCenter(), sl);
                 item = new ItemStack(OtherverseItems.CINNABAR_BLOCK.get(), 1);
             } else {
                 item = stack.copy();
@@ -304,7 +292,7 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     private void removeItem(boolean isDraining) {
         if (isDraining && item.hasCraftingRemainingItem()) {
             item = item.getCraftingRemainingItem();
-        } else if (isDraining && item.getItem() instanceof BowlFoodItem) {
+        } else if (isDraining && ItemData.isBowlFood(item)) {
             item = new ItemStack(Items.BOWL, 1);
         } else {
             item = new ItemStack(OtherverseItems.CHALK.get(), 1);
@@ -342,8 +330,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     @Override
     public int drainHallow(SpiritType spiritType, int price, boolean mustMeetFullPrice, boolean simulate) {
         if (isEmpty()) return 0;
-        if (!getItem().hasTag()) return 0;
-        var tag = getItem().getTag();
+        if (!ItemData.hasTag(getItem())) return 0;
+        var tag = ItemData.getTag(getItem());
         if (tag.contains("linked_position_x") && tag.getString("spirit_type").equals(spiritType.label())) {
             var pos = new BlockPos(tag.getInt("linked_position_x"), tag.getInt("linked_position_y"), tag.getInt("linked_position_z"));
             var linkedDimension = tag.getInt("linked_dimension");
@@ -351,8 +339,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
             var efficiency = HallowHelper.getEfficiency(getBlockPos(), pos, linkedDimension == DiagramManager.getDimensionHash(level));
             return Math.round(HallowHelper.drainBlockHallow(data.level, pos, spiritType, Math.round(price / efficiency), mustMeetFullPrice, simulate) * efficiency);
         }
-        if (!getItem().getTag().contains("hallow")) return 0;
-        var hallowTag = getItem().getTag().getCompound("hallow");
+        if (!ItemData.getTag(getItem()).contains("hallow")) return 0;
+        var hallowTag = ItemData.getTag(getItem()).getCompound("hallow");
         if (!hallowTag.getString("spirit_type").equals(spiritType.label())) return 0;
         var spiritCount = hallowTag.getInt("spirit_count");
         if (mustMeetFullPrice && spiritCount < price) return 0;
@@ -368,8 +356,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     @Override
     public int fillHallow(SpiritType spiritType, int amount, boolean mustAcceptAll, boolean simulate) {
         if (isEmpty()) return 0;
-        if (!getItem().hasTag()) return 0;
-        var tag = getItem().getTag();
+        if (!ItemData.hasTag(getItem())) return 0;
+        var tag = ItemData.getTag(getItem());
         if (tag.contains("linked_position_x") && tag.getString("spirit_type").equals(spiritType.label())) {
             var pos = new BlockPos(tag.getInt("linked_position_x"), tag.getInt("linked_position_y"), tag.getInt("linked_position_z"));
             var linkedDimension = tag.getInt("linked_dimension");
@@ -377,8 +365,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
             var efficiency = HallowHelper.getEfficiency(getBlockPos(), pos, linkedDimension == DiagramManager.getDimensionHash(level));
             return Math.round(HallowHelper.fillBlockHallow(data.level, pos, spiritType, Math.round(amount * efficiency), mustAcceptAll, simulate) / efficiency);
         }
-        if (!getItem().getTag().contains("hallow")) return 0;
-        var hallowTag = getItem().getTag().getCompound("hallow");
+        if (!ItemData.getTag(getItem()).contains("hallow")) return 0;
+        var hallowTag = ItemData.getTag(getItem()).getCompound("hallow");
         if (!hallowTag.getString("spirit_type").equals(spiritType.label())) return 0;
         var spiritCount = hallowTag.getInt("spirit_count");
         var capacity = hallowTag.getInt("capacity");
@@ -393,8 +381,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
     @Override
     public int getHallowCapacity(SpiritType spiritType) {
         if (isEmpty()) return 0;
-        if (!getItem().hasTag()) return 0;
-        var tag = getItem().getTag();
+        if (!ItemData.hasTag(getItem())) return 0;
+        var tag = ItemData.getTag(getItem());
         if (tag.contains("linked_position_x") && tag.getString("spirit_type").equals(spiritType.label())) {
             var pos = new BlockPos(tag.getInt("linked_position_x"), tag.getInt("linked_position_y"), tag.getInt("linked_position_z"));
             var linkedDimension = tag.getInt("linked_dimension");
@@ -402,8 +390,8 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
             var efficiency = HallowHelper.getEfficiency(getBlockPos(), pos, linkedDimension == DiagramManager.getDimensionHash(level));
             return Math.round(HallowHelper.getShrineSpiritCountAndCapacity(data, pos, spiritType).getSecond() / efficiency);
         }
-        if (!getItem().getTag().contains("hallow")) return 0;
-        var hallowTag = getItem().getTag().getCompound("hallow");
+        if (!ItemData.getTag(getItem()).contains("hallow")) return 0;
+        var hallowTag = ItemData.getTag(getItem()).getCompound("hallow");
         if (!hallowTag.getString("spirit_type").equals(spiritType.label())) return 0;
         var spiritCount = hallowTag.getInt("spirit_count");
         var capacity = hallowTag.getInt("capacity");
@@ -414,7 +402,7 @@ public class ChalkCircle extends BlockEntity implements IItemHandler, IFocus, IF
 
         if (!(level instanceof ServerLevel sl)) return;
         if (sl.players().isEmpty()) return;
-        if (!sl.players().get(0).isAddedToWorld()) return;
+        if (!sl.players().get(0).isAddedToLevel()) return;
 
         var cc = (ChalkCircle) t;
         if (cc.enqueuedUpdate) {

@@ -1,5 +1,12 @@
 package com.shermansplanet.otherverse.spirits;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.neoforge.common.util.TriState;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -37,30 +44,29 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CandleBlock;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.GrindstoneEvent;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.entity.EntityMobGriefingEvent;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.level.ExplosionEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.level.PistonEvent;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.event.GrindstoneEvent;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.level.PistonEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import org.slf4j.Logger;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.GAME)
 public class HallowHelper {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -109,8 +115,8 @@ public class HallowHelper {
             event.setOutput(new ItemStack(OtherverseItems.SPIRIT_TABLET.get(), newstack.getCount()));
             return;
         }
-        if (!event.getTopItem().hasTag() || !event.getTopItem().getTag().contains("hallow")) return;
-        newstack.removeTagKey("hallow");
+        if (!ItemData.hasTag(event.getTopItem()) || !ItemData.getTag(event.getTopItem()).contains("hallow")) return;
+        ItemData.removeTagKey(newstack, "hallow");
         event.setOutput(newstack);
     }
 
@@ -120,9 +126,8 @@ public class HallowHelper {
         if (event.getLevel() instanceof ServerLevel sl) {
             DiagramManager.tryLoadOverworld(sl);
 
-            SavedPracticeData data = sl.getDataStorage().computeIfAbsent(
-                    tag -> loadPracticeData(tag, sl),
-                    () -> createPracticeData(sl), "practice");
+            SavedPracticeData data = sl.getDataStorage().computeIfAbsent(new SavedData.Factory<>(
+                    () -> createPracticeData(sl), (tag, registries) -> loadPracticeData(tag, sl), null), "practice");
             DiagramManager.getOrCreateLevelData(sl).savedData = data;
         }
     }
@@ -149,7 +154,7 @@ public class HallowHelper {
         if (!(event.getEntity() instanceof LivingEntity le) || BindingManager.isBoundOrContracted(le)) return;
         for (var shrine : ShrineHelper.getShrinesFor(event.getEntity(), Spirits.PROTECTION)) {
             if (!shrine.tryDrain(9)) continue;
-            event.setResult(Event.Result.DENY);
+            event.setCanGrief(false);
             return;
         }
     }
@@ -166,7 +171,7 @@ public class HallowHelper {
     }
 
     @SubscribeEvent
-    static void onAttack(LivingHurtEvent event) {
+    static void onAttack(LivingIncomingDamageEvent event) {
         if (event.getEntity() == null) return;
         if (isPlayerOrTamedOrBound(event.getEntity())) {
             for (var shrine : ShrineHelper.getShrinesFor(event.getEntity(), Spirits.PROTECTION)) {
@@ -198,7 +203,7 @@ public class HallowHelper {
     @SubscribeEvent
     static void onTryMultipleHallow(PlayerInteractEvent.RightClickBlock event) {
         var item = event.getItemStack();
-        if (!item.hasTag() || !item.getTag().contains("hallow")) return;
+        if (!ItemData.hasTag(item) || !ItemData.getTag(item).contains("hallow")) return;
         var pos = event.getPos();
         for (var i = 0; i < 2; i++) {
             if (i == 1 && event.getFace() != null) pos = pos.relative(event.getFace());
@@ -219,13 +224,13 @@ public class HallowHelper {
     }
 
     @SubscribeEvent
-    static void onPreventDamage(ShieldBlockEvent event) {
+    static void onPreventDamage(LivingShieldBlockEvent event) {
         var item = event.getEntity().getMainHandItem();
         if (!(item.getItem() instanceof ShieldItem)) {
             item = event.getEntity().getOffhandItem();
         }
-        if (item.isEmpty() || !item.hasTag() || !item.getTag().contains("hallow")) return;
-        var hallowTag = item.getTag().getCompound("hallow");
+        if (item.isEmpty() || !ItemData.hasTag(item) || !ItemData.getTag(item).contains("hallow")) return;
+        var hallowTag = ItemData.getTag(item).getCompound("hallow");
         if (!hallowTag.getString("spirit_type").equals("protection")) return;
         int capacity = hallowTag.getInt("capacity");
         int count = hallowTag.getInt("spirit_count");
@@ -273,11 +278,11 @@ public class HallowHelper {
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    static void warDamage(LivingDamageEvent event) {
+    static void warDamage(LivingIncomingDamageEvent event) {
         if (!(event.getSource().getEntity() instanceof LivingEntity attacker)) return;
         ItemStack item = attacker.getMainHandItem();
-        if (item.isEmpty() || !item.hasTag() || !item.getTag().contains("hallow")) return;
-        var hallowTag = item.getTag().getCompound("hallow");
+        if (item.isEmpty() || !ItemData.hasTag(item) || !ItemData.getTag(item).contains("hallow")) return;
+        var hallowTag = ItemData.getTag(item).getCompound("hallow");
         if (!hallowTag.getString("spirit_type").equals("war")) return;
         int capacity = hallowTag.getInt("capacity");
         int count = hallowTag.getInt("spirit_count");
@@ -303,19 +308,20 @@ public class HallowHelper {
 
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
-        if (!event.getItemStack().hasTag()) {
+        if (!ItemData.hasTag(event.getItemStack())) {
             return;
         }
-        CompoundTag tag = event.getItemStack().getTag();
+        CompoundTag tag = ItemData.getTag(event.getItemStack());
 
         if (event.getEntity() != null && tag.contains("linked_position_x")) {
             addTabletInfo(event.getToolTip(), event.getEntity().blockPosition(), tag, event.getEntity().level());
             return;
         }
 
-        var entityData = BlockItem.getBlockEntityData(event.getItemStack());
+        var blockEntityData = event.getItemStack().get(DataComponents.BLOCK_ENTITY_DATA);
+        var entityData = blockEntityData == null ? null : blockEntityData.copyTag();
         if (entityData != null && entityData.contains("spawn_altar_type")) {
-            var entityType = ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.parse(entityData.getString("spawn_altar_type")));
+            var entityType = BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(entityData.getString("spawn_altar_type")));
             event.getToolTip().add(Component.translatable("otherverse.tooltip.spawn_type", entityType.getDescription()));
         }
 
@@ -358,13 +364,13 @@ public class HallowHelper {
         if (coeff == null) {
             return false;
         }
-        if (!circle.item.hasTag() || !circle.item.getTag().contains("hallow")) {
+        if (!ItemData.hasTag(circle.item) || !ItemData.getTag(circle.item).contains("hallow")) {
             var spirits = SpiritLabeler.getSpiritsFor(circle.item.getItem());
             if (spirits == null) {
                 return false;
             }
             if (diagram.trySpendPower(level, circle.getBlockPos(), (int) (9 * coeff), new HashSet<>())) {
-                CompoundTag tag = circle.item.getOrCreateTag();
+                CompoundTag tag = ItemData.getOrCreateTag(circle.item);
                 CompoundTag hallowTag = new CompoundTag();
                 float capacity = 0f;
                 for (int spiritAmount : spirits.values()) {
@@ -373,7 +379,7 @@ public class HallowHelper {
 
                 var implementData = ImplementManager.getImplementData(circle);
                 if (!implementData.isEmpty()
-                        && ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(implementData.getString("item"))) == Items.BUCKET) {
+                        && BuiltInRegistries.ITEM.get(ResourceLocation.parse(implementData.getString("item"))) == Items.BUCKET) {
                     capacity *= ImplementManager.BUCKET_BONUS;
                 }
 
@@ -438,7 +444,7 @@ public class HallowHelper {
                         0.15);
             }
         }
-        event.setUseBlock(Event.Result.DENY);
+        event.setUseBlock(TriState.FALSE);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
@@ -450,8 +456,8 @@ public class HallowHelper {
         var isBlock = true;
         if (blockTag == null && sl.getBlockEntity(event.getPos()) instanceof ChalkCircle cc) {
             isBlock = false;
-            if (cc.getItem().hasTag() && cc.getItem().getTag().contains("hallow"))
-                blockTag = cc.getItem().getTag().getCompound("hallow");
+            if (ItemData.hasTag(cc.getItem()) && ItemData.getTag(cc.getItem()).contains("hallow"))
+                blockTag = ItemData.getTag(cc.getItem()).getCompound("hallow");
         }
         if (isBlock && stack.getItem() instanceof BlockItem) return;
         if (blockTag == null || !blockTag.contains("spirit_type")) return;
@@ -460,11 +466,11 @@ public class HallowHelper {
         if (stack.is(OtherverseItems.SPIRIT_TABLET.get())) {
             stack.shrink(1);
             var newstack = new ItemStack(Spirits.spiritItems.get(blockSpiritType).get(), 1);
-            newstack.getOrCreateTag().putInt("linked_position_x", event.getPos().getX());
-            newstack.getOrCreateTag().putInt("linked_position_y", event.getPos().getY());
-            newstack.getOrCreateTag().putInt("linked_position_z", event.getPos().getZ());
-            newstack.getOrCreateTag().putInt("linked_dimension", DiagramManager.getDimensionHash(event.getLevel()));
-            newstack.getOrCreateTag().putString("spirit_type", blockSpiritType.label());
+            ItemData.getOrCreateTag(newstack).putInt("linked_position_x", event.getPos().getX());
+            ItemData.getOrCreateTag(newstack).putInt("linked_position_y", event.getPos().getY());
+            ItemData.getOrCreateTag(newstack).putInt("linked_position_z", event.getPos().getZ());
+            ItemData.getOrCreateTag(newstack).putInt("linked_dimension", DiagramManager.getDimensionHash(event.getLevel()));
+            ItemData.getOrCreateTag(newstack).putString("spirit_type", blockSpiritType.label());
             var player = event.getEntity();
             if (stack.getCount() == 0) {
                 player.getInventory().removeItem(stack);
@@ -476,7 +482,7 @@ public class HallowHelper {
         }
         var itemSpiritType = HallowHelper.getSpiritType(stack);
         if (itemSpiritType == null && !isBucketImplement) return;
-        var itemTag = stack.getTag();
+        var itemTag = ItemData.getTag(stack);
         if (itemSpiritType == null && blockSpiritType != null) {
             itemSpiritType = blockSpiritType;
             HallowHelper.addFakeEnchantment(itemTag);
@@ -518,7 +524,7 @@ public class HallowHelper {
         if (stack.getCount() > 1) {
             stack.shrink(1);
             var newStack = stack.copyWithCount(1);
-            newStack.getOrCreateTag().getCompound("hallow").putInt("spirit_count", spiritCount);
+            ItemData.getOrCreateTag(newStack).getCompound("hallow").putInt("spirit_count", spiritCount);
             if (!event.getEntity().getInventory().add(newStack)) {
                 event.getEntity().drop(newStack, false);
             }
@@ -545,8 +551,8 @@ public class HallowHelper {
     /*@SubscribeEvent
     public static void useHallow(PlayerInteractEvent.RightClickBlock event) {
         if(!event.getEntity().isShiftKeyDown()) return;
-        if(!event.getItemStack().hasTag()) return;
-        var hallowTag = event.getItemStack().getTag().getCompound("hallow");
+        if(!ItemData.hasTag(event.getItemStack())) return;
+        var hallowTag = ItemData.getTag(event.getItemStack()).getCompound("hallow");
         if(hallowTag.isEmpty()) return;
     }*/
 
@@ -556,8 +562,8 @@ public class HallowHelper {
         var itemstack = event.getItemStack();
         var state = player.level().getBlockState(event.getPos());
         if (state.is(OtherverseBlocks.CHALK_LINE.get()) && player.isShiftKeyDown()
-                && itemstack.hasTag() && itemstack.getTag().contains("hallow")) {
-            var hallowTag = itemstack.getTag().getCompound("hallow");
+                && ItemData.hasTag(itemstack) && ItemData.getTag(itemstack).contains("hallow")) {
+            var hallowTag = ItemData.getTag(itemstack).getCompound("hallow");
             var spiritCount = hallowTag.getInt("spirit_count");
             if (spiritCount <= 0) return;
             var spiritType = Spirits.spiritsByLabel.get(hallowTag.getString("spirit_type"));
@@ -654,7 +660,7 @@ public class HallowHelper {
 
     public static boolean canFill(IFocus sink, IFocus source, SpiritType spiritType) {
         ItemStack sourceItem = source.getItem();
-        boolean sourceIsHallow = sourceItem.hasTag() && sourceItem.getTag().contains("hallow");
+        boolean sourceIsHallow = ItemData.hasTag(sourceItem) && ItemData.getTag(sourceItem).contains("hallow");
         var isOverflowable = ShrineHelper.isOverflowable(spiritType);
 
         if (spiritType == null) {
@@ -662,12 +668,12 @@ public class HallowHelper {
             return false;
         }
 
-        var sinkIsTablet = sink.getItem().getItem() instanceof SpiritItem && sink.getItem().getTag().contains("linked_position_x");
-        var sourceIsTablet = sourceItem.getItem() instanceof SpiritItem && sourceItem.hasTag() && sourceItem.getTag().contains("linked_position_x");
+        var sinkIsTablet = sink.getItem().getItem() instanceof SpiritItem && ItemData.getTag(sink.getItem()).contains("linked_position_x");
+        var sourceIsTablet = sourceItem.getItem() instanceof SpiritItem && ItemData.hasTag(sourceItem) && ItemData.getTag(sourceItem).contains("linked_position_x");
 
         var hallowTag = sinkIsTablet
-                ? tabletToHallow(sink.getItem().getTag())
-                : sink.getItem().getTag().getCompound("hallow");
+                ? tabletToHallow(ItemData.getTag(sink.getItem()))
+                : ItemData.getTag(sink.getItem()).getCompound("hallow");
 
         if (hallowTag == null) return false;
 
@@ -683,7 +689,7 @@ public class HallowHelper {
         }
 
         if (sourceIsHallow || sourceIsTablet) {
-            var sourceTag = sourceIsTablet ? tabletToHallow(sourceItem.getTag()) : sourceItem.getTag().getCompound("hallow");
+            var sourceTag = sourceIsTablet ? tabletToHallow(ItemData.getTag(sourceItem)) : ItemData.getTag(sourceItem).getCompound("hallow");
             if (sourceTag == null) return false;
             if (!sourceTag.getString("spirit_type").equals(spiritType.label()))
                 return false;
@@ -724,7 +730,7 @@ public class HallowHelper {
     }
 
     public static int getShrineSpiritCount(IFocus source, SpiritType spiritType, boolean sourceIsTablet) {
-        var tag = source.getItem().getTag();
+        var tag = ItemData.getTag(source.getItem());
         var data = sourceIsTablet ? DiagramManager.getOrCreateLevelData(tag.getInt("linked_dimension"), false) : DiagramManager.getOrCreateLevelData(source.getFocusLevel());
         var total = 0;
         for (BlockPos sourcePos : ShrineHelper.getAllHallows(sourceIsTablet
@@ -765,8 +771,8 @@ public class HallowHelper {
 
     public static void tryFillHallow(ServerLevel level, IFocus focus, Diagram diagram) {
         ItemStack item = focus.getItem();
-        if (!item.hasTag()) return;
-        var isTablet = item.getItem() instanceof SpiritItem && item.getTag().contains("linked_position_x");
+        if (!ItemData.hasTag(item)) return;
+        var isTablet = item.getItem() instanceof SpiritItem && ItemData.getTag(item).contains("linked_position_x");
         SpiritType spiritType;
         int spiritCount;
         int capacity;
@@ -784,10 +790,10 @@ public class HallowHelper {
             }
         }
         if (!isTablet) {
-            if (!item.getTag().contains("hallow")) {
+            if (!ItemData.getTag(item).contains("hallow")) {
                 return;
             }
-            CompoundTag hallowTag = item.getTag().getCompound("hallow");
+            CompoundTag hallowTag = ItemData.getTag(item).getCompound("hallow");
             if (!hallowTag.contains("spirit_type")) {
                 applySpiritType(level, focus, diagram, hallowTag, influences);
             }
@@ -796,7 +802,7 @@ public class HallowHelper {
             spiritCount = hallowTag.getInt("spirit_count");
             capacity = hallowTag.getInt("capacity");
         } else {
-            var tag = item.getTag();
+            var tag = ItemData.getTag(item);
             spiritType = Spirits.spiritsByLabel.get(tag.getString("spirit_type"));
             var pos = new BlockPos(tag.getInt("linked_position_x"), tag.getInt("linked_position_y"), tag.getInt("linked_position_z"));
             var linkedDimension = tag.getInt("linked_dimension");
@@ -823,14 +829,14 @@ public class HallowHelper {
             if (sourceFocus.getProcess() != null) continue;
             if (!canFill(focus, sourceFocus, spiritType)) continue;
             var sourceItem = sourceFocus.getItem();
-            var sourceIsTablet = sourceItem.getItem() instanceof SpiritItem && sourceItem.hasTag() && sourceItem.getTag().contains("linked_position_x");
-            if (willOverflow && sourceItem.hasTag()) {
+            var sourceIsTablet = sourceItem.getItem() instanceof SpiritItem && ItemData.hasTag(sourceItem) && ItemData.getTag(sourceItem).contains("linked_position_x");
+            if (willOverflow && ItemData.hasTag(sourceItem)) {
                 if (sourceIsTablet) {
                     if (getShrineSpiritCount(sourceFocus, spiritType, true) <= 0) {
                         continue;
                     }
-                } else if (sourceItem.getTag().contains("hallow")) {
-                    var hallowTag = sourceItem.getTag().getCompound("hallow");
+                } else if (ItemData.getTag(sourceItem).contains("hallow")) {
+                    var hallowTag = ItemData.getTag(sourceItem).getCompound("hallow");
                     if (hallowTag.getInt("spirit_count") <= 0) {
                         continue;
                     }
@@ -844,14 +850,14 @@ public class HallowHelper {
     }
 
     public static SpiritType getSpiritType(ItemStack item) {
-        if (!item.hasTag() || !item.getTag().contains("hallow")) return null;
-        CompoundTag hallowTag = item.getTag().getCompound("hallow");
+        if (!ItemData.hasTag(item) || !ItemData.getTag(item).contains("hallow")) return null;
+        CompoundTag hallowTag = ItemData.getTag(item).getCompound("hallow");
         return Spirits.spiritsByLabel.get(hallowTag.getString("spirit_type"));
     }
 
     public static boolean tryDrainHallow(ItemStack item, Player player, SpiritType spiritType, int spiritAmount) {
-        if (!item.hasTag() || !item.getTag().contains("hallow")) return false;
-        CompoundTag hallowTag = item.getTag().getCompound("hallow");
+        if (!ItemData.hasTag(item) || !ItemData.getTag(item).contains("hallow")) return false;
+        CompoundTag hallowTag = ItemData.getTag(item).getCompound("hallow");
         if (spiritType != Spirits.spiritsByLabel.get(hallowTag.getString("spirit_type"))) return false;
         int count = hallowTag.getInt("spirit_count");
         if (count < spiritAmount) return false;
@@ -862,7 +868,7 @@ public class HallowHelper {
             if (!player.addItem(newItem)) {
                 player.drop(newItem, false);
             }
-            newItem.getTag().getCompound("hallow").putInt("spirit_count", count - spiritAmount);
+            ItemData.getTag(newItem).getCompound("hallow").putInt("spirit_count", count - spiritAmount);
         }
         return true;
     }

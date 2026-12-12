@@ -1,0 +1,27 @@
+{
+  "parent": "otherverse:awakening",
+  "display": {
+    "icon": {
+      "id": "patchouli:guide_book",
+      "components": {
+        "patchouli:book": "otherverse:implementum"
+      }
+    },
+    "title": "Implementum",
+    "description": "Bond yourself to an Implement.",
+    "frame": "goal"
+  },
+  "criteria": {
+    "c": {
+      "trigger": "otherverse:perform_practice",
+      "conditions": {
+        "practice": "implementum"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

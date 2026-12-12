@@ -1,5 +1,10 @@
 package com.shermansplanet.otherverse.artifacts;
+import net.neoforged.neoforge.common.util.TriState;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -37,19 +42,18 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.entity.SpawnerBlockEntity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.event.entity.EntityTravelToDimensionEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.entity.EntityTravelToDimensionEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class ArtifactManager {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -57,8 +61,8 @@ public class ArtifactManager {
     @SubscribeEvent
     public static void coalTooltip(ItemTooltipEvent event) {
         if (!event.getItemStack().is(OtherverseItems.REALM_WRACKED_COAL.get())) return;
-        if (!event.getItemStack().hasTag() || !event.getItemStack().getTag().contains("wracked_biome")) return;
-        var biomeTag = event.getItemStack().getTag().getCompound("wracked_biome");
+        if (!ItemData.hasTag(event.getItemStack()) || !ItemData.getTag(event.getItemStack()).contains("wracked_biome")) return;
+        var biomeTag = ItemData.getTag(event.getItemStack()).getCompound("wracked_biome");
         var location = biomeTag.getString("location");
         var col = 0xed0d47;
         event.getToolTip().add(
@@ -82,8 +86,8 @@ public class ArtifactManager {
     }
 
     public static void setBiome(ServerLevel sl, Holder<Biome> biome, ItemStack stack) {
-        if(stack.hasTag() && stack.getTag().contains("wracked_time")){
-            var duration = sl.getGameTime() - stack.getTag().getLong("wracked_time");
+        if(ItemData.hasTag(stack) && ItemData.getTag(stack).contains("wracked_time")){
+            var duration = sl.getGameTime() - ItemData.getTag(stack).getLong("wracked_time");
             if(duration < 5) return;
         }
         var spiritTypes = MobBindingInfluenceUtils.getSpiritTypes(biome, sl);
@@ -103,8 +107,8 @@ public class ArtifactManager {
         tag.putString("registry", biome.unwrapKey().get().registry().toString());
         tag.putString("location", biome.unwrapKey().get().location().toString());
         tag.put("spirits", spiritAmountTag);
-        stack.getOrCreateTag().putLong("wracked_time", sl.getGameTime());
-        stack.getOrCreateTag().put("wracked_biome", tag);
+        ItemData.getOrCreateTag(stack).putLong("wracked_time", sl.getGameTime());
+        ItemData.getOrCreateTag(stack).put("wracked_biome", tag);
     }
 
     public static Collection<SpiritType> getColorsFor(Holder<Biome> biome, Level level) {
@@ -270,8 +274,8 @@ public class ArtifactManager {
                     if (event.getItemStack().isEmpty())
                         event.getEntity().getInventory().removeItem(event.getItemStack());
                 }
-                event.setUseItem(Event.Result.DENY);
-                event.setUseBlock(Event.Result.DENY);
+                event.setUseItem(TriState.FALSE);
+                event.setUseBlock(TriState.FALSE);
                 event.setCancellationResult(InteractionResult.SUCCESS);
                 event.setCanceled(true);
                 brazier.fuelForChunkloading(event.getEntity());
@@ -284,8 +288,8 @@ public class ArtifactManager {
                     if (event.getItemStack().isEmpty())
                         event.getEntity().getInventory().removeItem(event.getItemStack());
                 }
-                event.setUseItem(Event.Result.DENY);
-                event.setUseBlock(Event.Result.DENY);
+                event.setUseItem(TriState.FALSE);
+                event.setUseBlock(TriState.FALSE);
                 event.setCancellationResult(InteractionResult.SUCCESS);
                 event.setCanceled(true);
                 brazier.fuelForScrying();
@@ -293,15 +297,15 @@ public class ArtifactManager {
             }
 
             if (!event.getItemStack().is(OtherverseItems.REALM_WRACKED_COAL.get())) return;
-            if (!event.getItemStack().hasTag()) return;
-            var tag = event.getItemStack().getTag();
+            if (!ItemData.hasTag(event.getItemStack())) return;
+            var tag = ItemData.getTag(event.getItemStack());
             if (!tag.contains("wracked_biome")) return;
             if (!event.getEntity().isCreative()) {
                 event.getItemStack().shrink(1);
                 if (event.getItemStack().isEmpty()) event.getEntity().getInventory().removeItem(event.getItemStack());
             }
-            event.setUseItem(Event.Result.DENY);
-            event.setUseBlock(Event.Result.DENY);
+            event.setUseItem(TriState.FALSE);
+            event.setUseBlock(TriState.FALSE);
             event.setCancellationResult(InteractionResult.SUCCESS);
             event.setCanceled(true);
             brazier.fuel(tag.getCompound("wracked_biome"));
@@ -313,13 +317,12 @@ public class ArtifactManager {
 
         var etstring = ((SpawnDataGetter) spawner.getSpawner()).getNextSpawnData().getEntityToSpawn().getString("id");
         LOGGER.debug(etstring);
-        var et = (EntityType<? extends LivingEntity>) ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.parse(etstring));
+        var et = (EntityType<? extends LivingEntity>) BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(etstring));
 
         event.getLevel().destroyBlock(event.getPos(), false);
 
-        event.setUseBlock(Event.Result.DENY);
-        event.setUseItem(Event.Result.DENY);
-        event.setResult(Event.Result.ALLOW);
+        event.setUseBlock(TriState.FALSE);
+        event.setUseItem(TriState.FALSE);
 
         if (event.getItemStack().getCount() == 1) {
             setEntity(event.getItemStack(), et);
@@ -341,13 +344,13 @@ public class ArtifactManager {
         hallowTag.putString("spirit_type", "war");
         hallowTag.putInt("spirit_amount", 0);
         hallowTag.putInt("capacity", hp * 3);
-        var typeString = ForgeRegistries.ENTITY_TYPES.getKey(et).toString();
+        var typeString = BuiltInRegistries.ENTITY_TYPE.getKey(et).toString();
         hallowTag.putString("spawn_altar_type", typeString);
-        altar.getOrCreateTag().put("hallow", hallowTag);
+        ItemData.getOrCreateTag(altar).put("hallow", hallowTag);
 
-        HallowHelper.addFakeEnchantment(altar.getOrCreateTag());
+        HallowHelper.addFakeEnchantment(ItemData.getOrCreateTag(altar));
 
-        altar.getOrCreateTagElement("BlockEntityTag").putString("spawn_altar_type", typeString);
+        ItemData.getOrCreateTagElement(altar, "BlockEntityTag").putString("spawn_altar_type", typeString);
     }
 
     public static boolean trySpawn(ServerLevel level, BlockPos pos) {
@@ -365,8 +368,8 @@ public class ArtifactManager {
         DiagramManager.getOrCreateLevelData(level).putPlacedItemTag(pos, hallowTag);
 
         for (var i = 0; i < mobCount; i++) {
-            var e = altar.spawnType.create(level, null, null, pos,
-                    MobSpawnType.SPAWN_EGG, false, false);
+            var e = altar.spawnType.create(level, null, pos,
+                MobSpawnType.SPAWN_EGG, false, false);
             e.setPos(new Vec3(
                     pos.getX() + 0.4f + level.random.nextFloat() * 0.2f,
                     pos.getY() + 0.25f,
@@ -451,8 +454,8 @@ public class ArtifactManager {
         var colors = colorSpiritCounts.keySet().stream().sorted(Comparator.comparingInt(colorSpiritCounts::get)).toList();
         var mainColor = colors.get(colors.size() - 1);
         var buckleColor = colors.get(Math.max(0, colors.size() - 2));
-        hat.getOrCreateTag().putInt("main_color", mainColor.getId());
-        hat.getOrCreateTag().putInt("buckle_color", buckleColor.getId());
+        ItemData.getOrCreateTag(hat).putInt("main_color", mainColor.getId());
+        ItemData.getOrCreateTag(hat).putInt("buckle_color", buckleColor.getId());
         circle.markUpdated();
         return false;
     }

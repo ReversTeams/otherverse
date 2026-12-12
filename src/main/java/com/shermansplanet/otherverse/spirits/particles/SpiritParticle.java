@@ -9,8 +9,8 @@ import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 @OnlyIn(Dist.CLIENT)
 public class SpiritParticle extends TextureSheetParticle {
@@ -24,7 +24,7 @@ public class SpiritParticle extends TextureSheetParticle {
     var model = Minecraft
         .getInstance().getItemRenderer().getModel(itemStack, level, (LivingEntity) null, 0);
     this.setSprite(model.getOverrides().resolve(model, itemStack, level, null, 0)
-        .getParticleIcon(net.minecraftforge.client.model.data.ModelData.EMPTY));
+        .getParticleIcon(net.neoforged.neoforge.client.model.data.ModelData.EMPTY));
     this.quadSize /= 2.0F;
     this.uo = this.random.nextFloat() * 3.0F;
     this.vo = this.random.nextFloat() * 3.0F;
@@ -65,19 +65,19 @@ public class SpiritParticle extends TextureSheetParticle {
   }
 
   protected float getU0() {
-    return this.sprite.getU((double) ((this.uo + 1.0F) / 4.0F * 16.0F));
+    return this.sprite.getU((float) ((this.uo + 1.0F) / 4.0F * 16.0F));
   }
 
   protected float getU1() {
-    return this.sprite.getU((double) (this.uo / 4.0F * 16.0F));
+    return this.sprite.getU((float) (this.uo / 4.0F * 16.0F));
   }
 
   protected float getV0() {
-    return this.sprite.getV((double) (this.vo / 4.0F * 16.0F));
+    return this.sprite.getV((float) (this.vo / 4.0F * 16.0F));
   }
 
   protected float getV1() {
-    return this.sprite.getV((double) ((this.vo + 1.0F) / 4.0F * 16.0F));
+    return this.sprite.getV((float) ((this.vo + 1.0F) / 4.0F * 16.0F));
   }
 
   @OnlyIn(Dist.CLIENT)

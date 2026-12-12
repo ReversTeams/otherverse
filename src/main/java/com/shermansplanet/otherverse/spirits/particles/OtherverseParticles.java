@@ -13,7 +13,7 @@ public class OtherverseParticles {
     public static final ParticleType<ItemParticleOption> HALLOW_PARTICLE_TYPE = new SpiritParticleType();
 
     public static void registerParticles(BiConsumer<ParticleType<?>, ResourceLocation> r) {
-        r.accept(SPIRIT_PARTICLE_TYPE, new ResourceLocation(Otherverse.MODID, "spirit_particle"));
-        r.accept(HALLOW_PARTICLE_TYPE, new ResourceLocation(Otherverse.MODID, "hallow_particle"));
+        r.accept(SPIRIT_PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "spirit_particle"));
+        r.accept(HALLOW_PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "hallow_particle"));
     }
 }

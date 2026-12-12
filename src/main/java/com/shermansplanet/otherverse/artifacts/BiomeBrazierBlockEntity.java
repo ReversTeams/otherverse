@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.artifacts;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
@@ -46,7 +48,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.ChunkAccess;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.feature.ConfiguredFeature;
@@ -55,8 +57,7 @@ import net.minecraft.world.level.levelgen.placement.PlacementModifier;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.Tags;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.apache.commons.lang3.mutable.MutableInt;
 import org.slf4j.Logger;
@@ -119,7 +120,7 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
 
         var blockReplacements = new HashMap<Block, Block>();
         if (originalBiomeString == null) {
-            originalBiomeString = registry.getKey(level.getBiome(getBlockPos()).get()).toString();
+            originalBiomeString = registry.getKey(level.getBiome(getBlockPos()).value()).toString();
         }
         var originalBiomeKey = ResourceKey.create(Registries.BIOME, ResourceLocation.parse(originalBiomeString));
         var originalBiome = registry.getHolderOrThrow(originalBiomeKey);
@@ -143,9 +144,9 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
                     var replacement = blockReplacements.get(bs.getBlock());
                     if (isPlaces && (bs.is(BlockTags.PLANKS) || bs.is(BlockTags.LOGS))) {
                         if (biomeName.startsWith("room_0")) {
-                            replacement = ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "yellow_wallpaper_arrow_destructable"));
+                            replacement = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "yellow_wallpaper_arrow_destructable"));
                         } else if (biomeName.equals("manilla_room")) {
-                            replacement = ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "manila_walpaper_destructable"));
+                            replacement = BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "manila_walpaper_destructable"));
                         } else if (biomeName.equals("the_end_room")) {
                             replacement = Blocks.BOOKSHELF;
                         }
@@ -187,7 +188,7 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
         }
 
         if (makingFeatures) {
-            for (var featureSet : targetBiome.get().getGenerationSettings().features()) {
+            for (var featureSet : targetBiome.value().getGenerationSettings().features()) {
                 for (var feature : featureSet) {
                     if (r.nextBoolean()) continue;
                     var x = getBlockPos().getX() + serverLevel.getRandom().nextInt(-radius, radius);
@@ -202,7 +203,7 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
                         pos.setY(pos.getY() - 1);
                     }
                     try {
-                        var thisFeature = feature.get();
+                        var thisFeature = feature.value();
                         var ctx = new PlacementContext(serverLevel, serverLevel.getChunkSource().getGenerator(), Optional.of(thisFeature));
 
                         Stream<BlockPos> stream = Stream.of(pos);
@@ -221,7 +222,7 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
                         });
 
                     } catch (Exception e) {
-                        LOGGER.warn("Error when generating " + feature.get());
+                        LOGGER.warn("Error when generating " + feature.value());
                     }
                 }
             }
@@ -254,33 +255,33 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
 
         if (biomeMod.equals("biomesoplenty")) {
             if (biomeName.equals("visceral_heap"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("biomesoplenty", "flesh"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("biomesoplenty", "flesh"));
             if (biomeName.equals("erupting_inferno"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("biomesoplenty", "brimstone"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("biomesoplenty", "brimstone"));
             if (biomeName.equals("withered_abyss"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("biomesoplenty", "blackstone"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("biomesoplenty", "blackstone"));
         } else if (biomeMod.equals("alexscaves")) {
             if (biomeName.equals("magnetic_caves"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "galena"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "galena"));
             if (biomeName.equals("primordial_caves"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "limestone"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "limestone"));
             if (biomeName.equals("toxic_caves"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "radrock"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "radrock"));
             if (biomeName.equals("abyssal_chasm"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "abyssmarine"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "abyssmarine"));
             if (biomeName.equals("forlorn_hollows"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "coprolith"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "coprolith"));
             if (biomeName.equals("candy_cavity"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "cake_layer"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "cake_layer"));
         } else if (biomeMod.equals("macabre")) {
             if (biomeName.equals("mountain_maw"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "petrified_rock"));
-            return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "weak_stone"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "petrified_rock"));
+            return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "weak_stone"));
         } else if (biomeMod.equals("places")) {
             if (biomeName.equals("structure_bridge")) {
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "structure_block"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "structure_block"));
             }
-            return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "rot_fountain"));
+            return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "rot_fountain"));
         }
         if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_RIVER)) return Blocks.WATER;
         if (biome.is(Tags.Biomes.IS_DESERT) || biome.is(BiomeTags.IS_BEACH)) return Blocks.SANDSTONE;
@@ -301,27 +302,27 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
 
         if (biomeMod.equals("alexscaves")) {
             if (biomeName.equals("candy_cavity"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "block_of_chocolate"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "block_of_chocolate"));
             if (biomeName.equals("forlorn_hollows"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "guanostone"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "guanostone"));
             if (biomeName.equals("primordial_caves")) return Blocks.DIRT;
         } else if (biomeMod.equals("macabre")) {
             if (biomeName.equals("deathless_valley") || biomeName.equals("lifeless_pits"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "gore_undersand"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "gore_undersand"));
             if (biomeName.equals("mountain_maw"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "dr_dirt"));
-            return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "damp_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "dr_dirt"));
+            return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "damp_dirt"));
         } else if (biomeMod.equals("places")) {
             if (biomeName.startsWith("room_0") || biomeName.equals("manilla_room") || biomeName.equals("the_end_room")) {
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "woven_brown_carpet"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "woven_brown_carpet"));
             } else if (biomeName.startsWith("alpha")) {
                 if (biomeName.equals("alpha_beach"))
-                    return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "polymer_sand"));
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "plastistone"));
+                    return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "polymer_sand"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "plastistone"));
             } else if (biomeName.equals("aquarium_tunnels")) {
                 return Blocks.WATER;
             } else if (biomeName.equals("red_road") || biomeName.equals("structure_bridge")) {
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "weathered_cement"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "weathered_cement"));
             }
         }
 
@@ -346,45 +347,45 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
 
         if (biomeMod.equals("alexscaves")) {
             if (biomeName.equals("candy_cavity"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "block_of_frosted_chocolate"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "block_of_frosted_chocolate"));
             if (biomeName.equals("forlorn_hollows")) return Blocks.PACKED_MUD;
             if (biomeName.equals("primordial_caves")) return Blocks.GRASS_BLOCK;
         } else if (biomeMod.equals("macabre")) {
             if (biomeName.equals("mortem_swamp"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "mortem_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "mortem_dirt"));
             if (biomeName.equals("mortem_marsh"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "mortem_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "mortem_dirt"));
             if (biomeName.equals("gloom_forest"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "living_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "living_dirt"));
             if (biomeName.equals("cracked_cliffs"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "living_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "living_dirt"));
             if (biomeName.equals("rotting_field"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "living_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "living_dirt"));
             if (biomeName.equals("teething_forest"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "gums"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "gums"));
             if (biomeName.equals("crawling_field"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "crawling_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "crawling_dirt"));
             if (biomeName.equals("valley_of_eyes"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "veins"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "veins"));
             if (biomeName.equals("deathless_valley"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "gore_sand"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "gore_sand"));
             if (biomeName.equals("decaying_meadow"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "necrosis_flesh"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "necrosis_flesh"));
             if (biomeName.equals("lifeless_pits"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "lifeless_sand"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "lifeless_sand"));
             if (biomeName.equals("mountain_maw"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("macabre", "tumor_dirt"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("macabre", "tumor_dirt"));
         } else if (biomeMod.equals("places")) {
             if (biomeName.startsWith("room_0") || biomeName.equals("manilla_room") || biomeName.equals("the_end_room"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "woven_brown_carpet"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "woven_brown_carpet"));
             if (biomeName.equals("alpha_plains"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "astroturf_grass"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "astroturf_grass"));
             if (biomeName.equals("alpha_beach"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "polymer_sand"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "polymer_sand"));
             if (biomeName.equals("aquarium_tunnels"))
                 return Blocks.WATER;
             if (biomeName.equals("red_road") || biomeName.equals("structure_bridge"))
-                return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("places", "asphalt_destructable"));
+                return BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("places", "asphalt_destructable"));
         }
 
         if (biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_RIVER)) return Blocks.WATER;
@@ -405,7 +406,7 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
         activations = 0;
         setLabels();
         var registry = level.registryAccess().registryOrThrow(Registries.BIOME);
-        originalBiomeString = registry.getKey(level.getBiome(getBlockPos()).get()).toString();
+        originalBiomeString = registry.getKey(level.getBiome(getBlockPos()).value()).toString();
         markUpdated();
     }
 
@@ -512,7 +513,7 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
         if (levelShrines == null) return false;
         var shrines = levelShrines.get(Otherverse.chunkAt(getBlockPos()));
         if (shrines == null || shrines.isEmpty()) return false;
-        var name = sl.dimensionTypeId().location().getPath();
+        var name = sl.dimensionTypeRegistration().unwrapKey().orElseThrow().location().getPath();
         var spiritType = switch (name) {
             case "overworld" -> Spirits.OVERWORLD;
             case "the_nether" -> Spirits.NETHER;
@@ -533,8 +534,8 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         if (biomeTag != null) tag.put("biomeTag", biomeTag);
         if (spiritCounts != null) {
             var spiritCountTag = new CompoundTag();
@@ -559,8 +560,8 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         biomeTag = null;
         spiritCounts = null;
         spiritCode = null;
@@ -586,9 +587,9 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        saveAdditional(tag);
+        saveAdditional(tag, registries);
         return tag;
     }
 
@@ -598,15 +599,15 @@ public class BiomeBrazierBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        load(tag);
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        loadAdditional(tag, registries);
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt, HolderLookup.Provider registries) {
         CompoundTag tag = pkt.getTag();
         if (tag != null) {
-            load(tag);
+            loadAdditional(tag, registries);
         }
     }
 

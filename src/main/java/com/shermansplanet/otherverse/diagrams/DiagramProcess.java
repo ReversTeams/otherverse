@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.diagrams;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.registries.OtherverseItems;
@@ -80,8 +81,8 @@ public class DiagramProcess {
 
             if (!sourceItem.is(Items.AIR) && !sourceItem.is(OtherverseItems.IDOL.get())) {
                 var particleItem = sourceItem;
-                if(sourceItem.hasTag() && sourceItem.getTag().contains("hallow")){
-                    var spiritName = sourceItem.getTag().getCompound("hallow").getString("spirit_type");
+                if(ItemData.hasTag(sourceItem) && ItemData.getTag(sourceItem).contains("hallow")){
+                    var spiritName = ItemData.getTag(sourceItem).getCompound("hallow").getString("spirit_type");
                     particleItem = Spirits.spiritItems.get(Spirits.spiritsByLabel.get(spiritName)).get().getDefaultInstance();
                 }
                 sl.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, particleItem),

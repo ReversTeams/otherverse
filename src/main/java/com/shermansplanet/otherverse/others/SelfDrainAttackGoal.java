@@ -11,9 +11,9 @@ public class SelfDrainAttackGoal extends MeleeAttackGoal {
         super(p_25552_, p_25553_, p_25554_);
     }
 
-    protected void checkAndPerformAttack(LivingEntity le, double p_25558_) {
-        double d0 = this.getAttackReachSqr(le);
-        if (p_25558_ <= d0 && this.getTicksUntilNextAttack() <= 0) {
+    @Override
+    protected void checkAndPerformAttack(LivingEntity le) {
+        if (this.canPerformAttack(le)) {
             this.resetAttackCooldown();
             this.mob.swing(InteractionHand.MAIN_HAND);
             SelfManager.SelfDrainAttack(this.mob, le);

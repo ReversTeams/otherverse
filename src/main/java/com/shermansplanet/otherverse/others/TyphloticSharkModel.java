@@ -19,7 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 
 public class TyphloticSharkModel<T extends TyphloticShark> extends HierarchicalModel<T> {
     // This layer location should be baked with EntityRendererProvider.Context in the entity renderer and passed into this model's constructor
-    public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(new ResourceLocation(Otherverse.MODID, "typhloticsharkmodel"), "main");
+    public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "typhloticsharkmodel"), "main");
     private final ModelPart body;
     private final ModelPart fin_r;
     private final ModelPart midsection;
@@ -103,8 +103,8 @@ public class TyphloticSharkModel<T extends TyphloticShark> extends HierarchicalM
     }
 
     @Override
-    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
-        body.render(poseStack, vertexConsumer, packedLight, packedOverlay, red, green, blue, alpha);
+    public void renderToBuffer(PoseStack poseStack, VertexConsumer vertexConsumer, int packedLight, int packedOverlay, int color) {
+        body.render(poseStack, vertexConsumer, packedLight, packedOverlay, color);
     }
 
     @Override

@@ -17,10 +17,11 @@ public abstract class AbstractChestedHorseInjector extends AbstractHorse {
         super(p_30531_, p_30532_);
     }
 
-    @Inject(method = "getInventorySize", at = @At("HEAD"), cancellable = true)
-    protected void onGetInventorySize(CallbackInfoReturnable<Integer> ci) {
+    // 1.21: inventory size is derived from getInventoryColumns() (size = columns * 3 + 1, getInventorySize is final).
+    // 18 columns -> 55 slots, enough for the familiar's 6x9 grid (slot 0 = saddle, 1..53 storage; 54 unused).
+    @Inject(method = "getInventoryColumns", at = @At("HEAD"), cancellable = true)
+    protected void onGetInventoryColumns(CallbackInfoReturnable<Integer> ci) {
         if (!FamiliarManager.isChestedHorseFamiliar(this)) return;
-        ci.setReturnValue(54);
-        ci.cancel();
+        ci.setReturnValue(18);
     }
 }

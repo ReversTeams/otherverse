@@ -17,7 +17,7 @@ public class BlockRenderDispatcherInjector implements IBlockRenderGetter {
     }
 
     @Override
-    public BlockColors getBlockColors() {
+    public BlockColors otherverse$getBlockColors() {
         return blockColors;
     }
 }

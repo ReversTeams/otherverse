@@ -1,5 +1,16 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraft.world.entity.LivingEntity;
+import com.shermansplanet.otherverse.Caps;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.OtherverseConfig;
@@ -42,32 +53,29 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.living.MobSpawnEvent;
-import net.minecraftforge.event.entity.player.EntityItemPickupEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.items.IItemHandler;
+import com.shermansplanet.otherverse.net.Target;
 import org.slf4j.Logger;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class DemesnesManager {
     public static final int SPIRITS_FROM_DEMESNE = 3;
 
@@ -230,7 +238,7 @@ public class DemesnesManager {
         player.level().playSound(null, msg.centerPos(), SoundEvents.TRIDENT_RETURN, SoundSource.BLOCKS, 1, 0.5f);
         player.level().playSound(null, msg.centerPos(), SoundEvents.BELL_RESONATE, SoundSource.BLOCKS, 1, 0.5f);
 
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new DemesnesClientboundMessage(DemesnesClientboundMessage.EventType.START, ritual.minBlock, ritual.maxBlock, ritual.levelId, ritual.claimant.getGameProfile().getName()));
     }
 
@@ -238,7 +246,7 @@ public class DemesnesManager {
         var perk = DemesnePerk.values()[msg.perkIndex()];
         if (perk.isSanction && msg.newValue() < 0) {
             var stack = new ItemStack(OtherverseItems.WRIT.get(), 1);
-            stack.getOrCreateTag().putInt("sanction", msg.perkIndex());
+            ItemData.getOrCreateTag(stack).putInt("sanction", msg.perkIndex());
             player.drop(stack, false);
             player.level().playSound(null, player, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 1f, 1f);
             return;
@@ -273,7 +281,7 @@ public class DemesnesManager {
 
     private static void updateMiningLevel(ServerPlayer player, int perkValue) {
         var amount = getMiningLevel(perkValue);
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+        OtherversePacketHandler.INSTANCE.send(Target.player(player),
                 new DemesnesClientboundMessage(DemesnesClientboundMessage.EventType.MINING_SET,
                         BlockPos.ZERO, BlockPos.ZERO, amount, ""));
     }
@@ -286,8 +294,8 @@ public class DemesnesManager {
         var tag = DiagramManager.getOrCreateLevelData(level).getPlacedItemTag(blockPos.above());
         if (tag == null && level.getBlockEntity(blockPos.above()) instanceof ChalkCircle cc) {
             var item = cc.getItem();
-            if (item != null && item.hasTag() && item.getTag().contains("hallow")) {
-                tag = item.getTag().getCompound("hallow");
+            if (item != null && ItemData.hasTag(item) && ItemData.getTag(item).contains("hallow")) {
+                tag = ItemData.getTag(item).getCompound("hallow");
             }
         }
         if (tag == null) return false;
@@ -297,21 +305,21 @@ public class DemesnesManager {
 
     private static boolean trySetBlock(ClaimedDemesneData demesne, ServerLevel level, BlockPos pos) {
         var blockstate = level.getBlockState(pos.above());
-        if (!blockstate.is(Tags.Blocks.STONE) && !blockstate.is(BlockTags.LOGS)) return false;
+        if (!blockstate.is(Tags.Blocks.STONES) && !blockstate.is(BlockTags.LOGS)) return false;
         demesne.addFavoredMaterial(blockstate);
         return true;
     }
 
     public static boolean tryMakePortal(ServerLevel level, ChalkCircle circle, Diagram diagram) {
         var item = circle.item;
-        if (!item.hasTag() || !item.getTag().contains("escape_rope_x")) return false;
+        if (!ItemData.hasTag(item) || !ItemData.getTag(item).contains("escape_rope_x")) return false;
         var target = diagram.influences.get(circle.getPos());
         if (target == null || !level.isEmptyBlock(target)) return false;
-        var x = item.getTag().getFloat("escape_rope_x");
-        var y = item.getTag().getFloat("escape_rope_y");
-        var z = item.getTag().getFloat("escape_rope_z");
+        var x = ItemData.getTag(item).getFloat("escape_rope_x");
+        var y = ItemData.getTag(item).getFloat("escape_rope_y");
+        var z = ItemData.getTag(item).getFloat("escape_rope_z");
         var destination = new BlockPos(Mth.floor(x), Math.round(y), Mth.floor(z));
-        var destLevelId = item.getTag().getInt("level_id");
+        var destLevelId = ItemData.getTag(item).getInt("level_id");
 //        LOGGER.info("LEVEL ID: {}", destLevelId);
         var owner = diagram.getOwner(level);
         if (owner == null) return false;
@@ -337,7 +345,7 @@ public class DemesnesManager {
 //            LOGGER.info("{} DOES NOT MATCH {}", demesne.levelId, destLevelId);
             return false;
         }
-        if (!(new AABB(demesne.minPos, demesne.maxPos).contains(x, y, z))) {
+        if (!(new AABB(Vec3.atLowerCornerOf(demesne.minPos), Vec3.atLowerCornerOf(demesne.maxPos)).contains(x, y, z))) {
 //            LOGGER.info("DESTINATION NOT IN DEMESNE");
             return false;
         }
@@ -362,11 +370,10 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void playerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) return;
-        var gameTime = event.player.level().getGameTime();
+    public static void playerTick(PlayerTickEvent.Pre event) {
+        var gameTime = event.getEntity().level().getGameTime();
         if (gameTime % 20 != 0) return;
-        if (!(event.player instanceof ServerPlayer sp)) return;
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         var abilities = sp.getAbilities();
         if (abilities.instabuild) return;
         var demesnes = getData(sp);
@@ -422,7 +429,7 @@ public class DemesnesManager {
             if (be == null) {
                 continue;
             }
-            var cap = be.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve();
+            var cap = Caps.itemHandler(be);
             if (cap.isEmpty()) {
                 continue;
             }
@@ -451,7 +458,7 @@ public class DemesnesManager {
         LOGGER.debug("GETTING DATA FROM DEMESNE BEACON BROKEN");
         var demesne = getData(sl, pos);
         if (demesne == null || demesne.minChronoPos == null) return;
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), new DemesnesClientboundMessage(
+        OtherversePacketHandler.INSTANCE.send(Target.all(), new DemesnesClientboundMessage(
                 DemesnesClientboundMessage.EventType.CHRONO_UNSET, demesne.minChronoPos, demesne.maxChronoPos, demesne.levelId, demesne.practitioner));
         demesne.minChronoPos = null;
         demesne.maxChronoPos = null;
@@ -459,8 +466,8 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void onPlayerTickInDemesne(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer sp)) return;
+    public static void onPlayerTickInDemesne(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         var demesne = getData(sp);
         if (demesne == null || demesne != getData(sp.serverLevel(), sp.blockPosition())) return;
         if (sp.serverLevel().getGameTime() % 20 == 0 && demesne.getPerkLevel(DemesnePerk.TOOL_REPAIR) > 0) {
@@ -490,7 +497,7 @@ public class DemesnesManager {
         var demesne = getData(sl, event.getPos());
         if (demesne == null || demesne.getPerkLevel(DemesnePerk.SPAWN_SET) == 0) return;
         sp.setRespawnPosition(sl.dimension(), event.getPos(), sp.getYRot(), false, true);
-        event.setUseBlock(Event.Result.DENY);
+        event.setUseBlock(TriState.FALSE);
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -501,7 +508,7 @@ public class DemesnesManager {
         if (!item.is(OtherverseItems.WRIT.get())) return;
         if (!(event.getEntity() instanceof ServerPlayer owner)) return;
         if (!(event.getTarget() instanceof ServerPlayer sp)) return;
-        grantWrit(owner, sp, DemesnePerk.values()[item.getOrCreateTag().getInt("sanction")], item);
+        grantWrit(owner, sp, DemesnePerk.values()[ItemData.getOrCreateTag(item).getInt("sanction")], item);
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
     }
@@ -512,7 +519,7 @@ public class DemesnesManager {
         if (!event.getEntity().getAbilities().instabuild || !item.is(OtherverseItems.WRIT.get())) return;
         event.setCancellationResult(InteractionResult.CONSUME);
         if (!(event.getEntity() instanceof ServerPlayer owner)) return;
-        grantWrit(owner, owner, DemesnePerk.values()[item.getOrCreateTag().getInt("sanction")], item);
+        grantWrit(owner, owner, DemesnePerk.values()[ItemData.getOrCreateTag(item).getInt("sanction")], item);
     }
 
 
@@ -541,9 +548,10 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void livingTick(LivingEvent.LivingTickEvent event) {
-        if (event.getEntity().getPersistentData().getBoolean("demesnes_challenger")) {
-            event.getEntity().setGlowingTag(SightManager.shouldRenderSight());
+    public static void livingTick(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        if (((LivingEntity) event.getEntity()).getPersistentData().getBoolean("demesnes_challenger")) {
+            ((LivingEntity) event.getEntity()).setGlowingTag(SightManager.shouldRenderSight());
         }
     }
 
@@ -573,8 +581,7 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void tick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) return;
+    public static void tick(ServerTickEvent.Pre event) {
         for (var ritual : activeRituals.values()) {
             ritual.tick();
         }
@@ -590,7 +597,7 @@ public class DemesnesManager {
     public static void onSpawn(EntityJoinLevelEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             for (var ritual : activeRituals.values()) {
-                OtherversePacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> sp),
+                OtherversePacketHandler.INSTANCE.send(Target.player(sp),
                         new DemesnesClientboundMessage(DemesnesClientboundMessage.EventType.LOAD_RITUAL,
                                 ritual.minBlock, ritual.maxBlock, ritual.levelId, ritual.claimant.getGameProfile().getName()));
             }
@@ -602,11 +609,11 @@ public class DemesnesManager {
     }
 
     private static void sendDemesneDataToClient(ClaimedDemesneData demesne, ServerPlayer player) {
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new DemesnesClientboundMessage(DemesnesClientboundMessage.EventType.LOAD_CLAIMED,
                         demesne.minPos, demesne.maxPos, demesne.levelId, demesne.practitioner));
         if (demesne.maxChronoPos != null) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), new DemesnesClientboundMessage(
+            OtherversePacketHandler.INSTANCE.send(Target.all(), new DemesnesClientboundMessage(
                     DemesnesClientboundMessage.EventType.CHRONO_SET, demesne.minChronoPos, demesne.maxChronoPos, demesne.levelId, demesne.practitioner));
         }
         if (player != null) {
@@ -633,7 +640,7 @@ public class DemesnesManager {
         if (event.getEntity() instanceof ServerPlayer sp && event.getEntity().getAbilities().instabuild
                 && event.getItemStack().is(Items.STICK) && bs.is(OtherverseBlocks.DEMESNE_BEACON.get())) {
             event.setCancellationResult(InteractionResult.CONSUME);
-            event.setUseBlock(Event.Result.DENY);
+            event.setUseBlock(TriState.FALSE);
             event.setCanceled(true);
             var data = DiagramManager.getOrCreateLevelData(sp.serverLevel().getServer().overworld());
             LOGGER.debug("ACCESSING DEMESNE DATA FROM USING ITEM");
@@ -654,7 +661,7 @@ public class DemesnesManager {
                 }
                 sendWeatherUpdate(demesne);
                 event.setCancellationResult(InteractionResult.CONSUME);
-                event.setUseBlock(Event.Result.DENY);
+                event.setUseBlock(TriState.FALSE);
                 event.setCanceled(true);
                 DiagramManager.getOrCreateLevelData(sp.serverLevel().getServer().overworld()).savedData.setDirty();
                 return;
@@ -676,14 +683,14 @@ public class DemesnesManager {
                 demesne.adjustSkyColor(dye.getDyeColor());
                 sendWeatherUpdate(demesne);
                 event.setCancellationResult(InteractionResult.CONSUME);
-                event.setUseBlock(Event.Result.DENY);
+                event.setUseBlock(TriState.FALSE);
                 DiagramManager.getOrCreateLevelData(sp.serverLevel().getServer().overworld()).savedData.setDirty();
             }
         }
     }
 
     private static void sendWeatherUpdate(ClaimedDemesneData demesne) {
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new DemesnesClientboundMessage(DemesnesClientboundMessage.EventType.COLOR_SET,
                         demesne.minPos, demesne.getWeather(), demesne.levelId, demesne.practitioner));
     }
@@ -721,7 +728,7 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void onGetHurt(LivingAttackEvent event) {
+    public static void onGetHurt(LivingIncomingDamageEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         var demesne = getData(sp.serverLevel(), sp.blockPosition());
         if (demesne == null || demesne.getPerkLevel(DemesnePerk.PROTECTION) == 0 || !demesne.hasSanction(DemesnePerk.SANCTION_BUILD, sp)) return;
@@ -741,7 +748,7 @@ public class DemesnesManager {
     public static void abandon(DemesnesClaimRitual ritual) {
         ritualsToRemove.add(ritual);
         ritual.cleanup();
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new DemesnesClientboundMessage(DemesnesClientboundMessage.EventType.ABANDON, ritual.minBlock, ritual.maxBlock, ritual.levelId, ritual.claimant.getGameProfile().getName()));
     }
 
@@ -766,7 +773,7 @@ public class DemesnesManager {
         ritualsToRemove.add(ritual);
         LOGGER.debug("CREATING DEMESNE DATA WITH " + ritual.spiritType.label());
         var biome = ritual.level.getBiome(ritual.claimPos).unwrapKey().get().location().toString();
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new DemesnesClientboundMessage(DemesnesClientboundMessage.EventType.SUCCEED, ritual.minBlock, ritual.maxBlock, ritual.levelId, ritual.claimant.getGameProfile().getName()));
         var demesne = new ClaimedDemesneData(ritual.minBlock, ritual.maxBlock, biome, ritual.claimant.getGameProfile().getName(), ritual.range, ritual.levelId, ritual.spiritType);
         demesne.addToChunks(claimedDemesnes, ritual.level);
@@ -818,7 +825,7 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void onSpawn(MobSpawnEvent.FinalizeSpawn event) {
+    public static void onSpawn(FinalizeSpawnEvent event) {
         var mob = event.getEntity();
         if (event.getSpawnType() != MobSpawnType.NATURAL
                 && event.getSpawnType() != MobSpawnType.REINFORCEMENT
@@ -874,11 +881,11 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void pickupItem(EntityItemPickupEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
-        var demesne = getData(sp.serverLevel(), event.getItem().blockPosition());
+    public static void pickupItem(ItemEntityPickupEvent.Pre event) {
+        if (!(event.getPlayer() instanceof ServerPlayer sp)) return;
+        var demesne = getData(sp.serverLevel(), event.getItemEntity().blockPosition());
         if (demesne == null) return;
-        if (!demesne.hasSanction(DemesnePerk.SANCTION_TAKE, sp)) event.setCanceled(true);
+        if (!demesne.hasSanction(DemesnePerk.SANCTION_TAKE, sp)) event.setCanPickup(TriState.FALSE);
     }
 
     @SubscribeEvent
@@ -899,7 +906,7 @@ public class DemesnesManager {
     }
 
     @SubscribeEvent
-    public static void onHurt(LivingAttackEvent event) {
+    public static void onHurt(LivingIncomingDamageEvent event) {
         if (!(event.getSource().getEntity() instanceof ServerPlayer sp)) return;
         var demesne = getData(sp.serverLevel(), event.getEntity().blockPosition());
         if (demesne == null) return;

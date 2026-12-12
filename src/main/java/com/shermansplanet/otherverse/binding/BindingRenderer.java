@@ -1,5 +1,8 @@
 package com.shermansplanet.otherverse.binding;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -30,16 +33,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.event.RenderLivingEvent;
-import net.minecraftforge.client.event.RenderNameTagEvent;
-import net.minecraftforge.client.event.RenderPlayerEvent;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
+import net.neoforged.neoforge.client.event.RenderNameTagEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.joml.Quaternionf;
 import org.slf4j.Logger;
 import software.bernie.geckolib.event.GeoRenderEvent;
@@ -48,7 +50,7 @@ import virtuoel.pehkui.api.ScaleTypes;
 import java.util.*;
 
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class BindingRenderer {
 
     private static ItemRenderer itemRenderer;
@@ -80,8 +82,7 @@ public class BindingRenderer {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) return;
+    public static void clientTick(ClientTickEvent.Pre event) {
         var lvl = Minecraft.getInstance().level;
         if (lvl == null || lvl.getGameTime() % 40 != 0) return;
         endCrystals.entrySet().removeIf(e -> e.getKey().level() != lvl || e.getKey().isRemoved() || e.getValue().isRemoved());
@@ -121,7 +122,7 @@ public class BindingRenderer {
         if (player == null) return;
         var crystal = endCrystals.get(player);
         if (crystal == null) return;
-        var partialTick = event.getPartialTick();
+        var partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var poseStack = event.getPoseStack();
         poseStack.pushPose();
         poseStack.translate(0, -4f, 0f);
@@ -194,7 +195,7 @@ public class BindingRenderer {
         var upnudge = 0.5f;
         if (mob.shouldShowName() && mob.hasCustomName()) {
             double d0 = entityRenderDispatcher.distanceToSqr(mob);
-            if (net.minecraftforge.client.ForgeHooksClient.isNameplateInRenderDistance(mob, d0)) {
+            if (net.neoforged.neoforge.client.ClientHooks.isNameplateInRenderDistance(mob, d0)) {
                 upnudge = 1f;
             }
         }

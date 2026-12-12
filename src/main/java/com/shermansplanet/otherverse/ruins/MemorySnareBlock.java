@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.ruins;
+import net.minecraft.core.HolderLookup;
 
 import com.shermansplanet.otherverse.Otherverse;
 import net.minecraft.core.BlockPos;

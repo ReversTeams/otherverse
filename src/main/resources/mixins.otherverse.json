@@ -1,7 +1,7 @@
 {
   "required": true,
   "minVersion": "0.8",
-  "compatibilityLevel": "JAVA_17",
+  "compatibilityLevel": "JAVA_21",
   "package": "com.shermansplanet.otherverse.mixin",
   "mixins": [
     "BlockPlaceInjector",
@@ -18,14 +18,12 @@
     "MobInjector",
     "EnderDragonInjector",
     "DragonSittingScanningPhaseInjector",
-    "HttpTextureInjector",
     "ShulkerInjector",
     "PlayerInjector",
     "BeaconBlockEntityInjector",
     "ArmorDyeRecipeInjector",
     "LevelChunkInjector",
     "ItemEntityInjector",
-    "LivingEntityRendererInjector",
     "ServerLevelInjector",
     "NearestAttackableTargetGoalInjector",
     "SensorInjector",
@@ -35,9 +33,10 @@
     "PhantomInjector",
     "WardenInjector",
     "FallingBlockEntityInjector",
-    "BrainInjector"
+    "BrainInjector",
+    "ServerPlayerInjector"
   ],
-  "client":[
+  "client": [
     "ModelBakeryInjector",
     "NetherEffectsInjector",
     "HorseInventoryScreenInjector",
@@ -48,10 +47,11 @@
     "BlockRenderDispatcherInjector",
     "GeoEntityRendererInjector",
     "MultiPartInjector",
-    "SpriteContentsInjector"
+    "SpriteContentsInjector",
+    "HttpTextureInjector",
+    "LivingEntityRendererInjector"
   ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "refmap": "mixins.otherverse.refmap.json"
+  }
 }

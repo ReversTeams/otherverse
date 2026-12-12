@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.mixin;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderLookup;
 
 import com.shermansplanet.otherverse.demesnes.DemesnesManager;
 import com.shermansplanet.otherverse.demesnes.IPowerGetter;
@@ -23,9 +25,11 @@ import javax.annotation.Nullable;
 public abstract class BeaconBlockEntityInjector extends BlockEntity implements MenuProvider, IPowerGetter {
 
     @Shadow
-    MobEffect primaryPower;
+    @Nullable
+    Holder<MobEffect> primaryPower;
     @Shadow
-    MobEffect secondaryPower;
+    @Nullable
+    Holder<MobEffect> secondaryPower;
     public BeaconBlockEntityInjector(BlockEntityType<?> p_155228_, BlockPos p_155229_, BlockState p_155230_) {
         super(p_155228_, p_155229_, p_155230_);
     }
@@ -36,7 +40,7 @@ public abstract class BeaconBlockEntityInjector extends BlockEntity implements M
     }
 
     @Shadow
-    private static void applyEffects(Level p_155098_, BlockPos p_155099_, int p_155100_, @Nullable MobEffect p_155101_, @Nullable MobEffect p_155102_) {
+    private static void applyEffects(Level p_155098_, BlockPos p_155099_, int p_155100_, @Nullable Holder<MobEffect> p_155101_, @Nullable Holder<MobEffect> p_155102_) {
 
     }
 
@@ -56,11 +60,11 @@ public abstract class BeaconBlockEntityInjector extends BlockEntity implements M
         }
     }
 
-    public MobEffect getPrimaryPower(){
+    public Holder<MobEffect> getPrimaryPower(){
         return primaryPower;
     }
 
-    public MobEffect getSecondaryPower(){
+    public Holder<MobEffect> getSecondaryPower(){
         return secondaryPower;
     }
 }

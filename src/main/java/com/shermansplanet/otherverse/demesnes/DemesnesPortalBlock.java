@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.minecraft.core.HolderLookup;
 
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.sympathy.ColorableBlock;

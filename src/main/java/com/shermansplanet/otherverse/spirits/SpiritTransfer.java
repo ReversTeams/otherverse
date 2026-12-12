@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.spirits;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.BindingOrFleshbinding;
@@ -81,7 +82,7 @@ public class SpiritTransfer extends DiagramProcess {
         if (abandoned) {
             return;
         }
-        var tag = sink.getItem().getTag();
+        var tag = ItemData.getTag(sink.getItem());
         if (tag == null) {
             LOGGER.debug("abandoning - null tag");
             abandon();
@@ -121,8 +122,8 @@ public class SpiritTransfer extends DiagramProcess {
         if (!firstFrameCheck) abandon();
 
         ItemStack sourceItem = source.getItem();
-        boolean sourceIsHallow = sourceItem.hasTag() && sourceItem.getTag().contains("hallow");
-        var sourceIsTablet = sourceItem.hasTag() && sourceItem.getTag().contains("linked_position_x");
+        boolean sourceIsHallow = ItemData.hasTag(sourceItem) && ItemData.getTag(sourceItem).contains("hallow");
+        var sourceIsTablet = ItemData.hasTag(sourceItem) && ItemData.getTag(sourceItem).contains("linked_position_x");
 
         var remainingCapacity = sink.getHallowCapacity(spiritType);
 

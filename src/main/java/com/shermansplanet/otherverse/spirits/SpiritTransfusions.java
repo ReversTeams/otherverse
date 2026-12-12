@@ -1,5 +1,9 @@
 package com.shermansplanet.otherverse.spirits;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -17,21 +21,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.properties.*;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import org.slf4j.Logger;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.GAME)
 public class SpiritTransfusions {
 
     private final static PracticeWorldManager.WorldTraitComponent<HashMap<Item, List<SpiritTransfusionData>>> TRANSFUSIONS_FROM_JSON = new PracticeWorldManager.WorldTraitComponent<>() {
@@ -67,17 +70,17 @@ public class SpiritTransfusions {
     public static void loadJsonTransfusion(JsonObject practice) {
         if (practice.has("block")) {
             register(
-                    ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(practice.get("input").getAsString())),
+                    BuiltInRegistries.ITEM.get(ResourceLocation.parse(practice.get("input").getAsString())),
                     Spirits.spiritsByLabel.get(practice.get("spirit").getAsString()),
                     practice.get("count").getAsInt(),
-                    ForgeRegistries.BLOCKS.getValue(ResourceLocation.parse(practice.get("block").getAsString()))
+                    BuiltInRegistries.BLOCK.get(ResourceLocation.parse(practice.get("block").getAsString()))
             );
         } else {
             register(
-                    ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(practice.get("input").getAsString())),
+                    BuiltInRegistries.ITEM.get(ResourceLocation.parse(practice.get("input").getAsString())),
                     Spirits.spiritsByLabel.get(practice.get("spirit").getAsString()),
                     practice.get("count").getAsInt(),
-                    ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(practice.get("item").getAsString())),
+                    BuiltInRegistries.ITEM.get(ResourceLocation.parse(practice.get("item").getAsString())),
                     false
             );
         }
@@ -91,14 +94,14 @@ public class SpiritTransfusions {
                 Block block = null;
                 if (practice.has(key)) {
                     var val = ResourceLocation.parse(practice.get(key).getAsString());
-                    if (ForgeRegistries.BLOCKS.containsKey(val)) block = ForgeRegistries.BLOCKS.getValue(val);
+                    if (BuiltInRegistries.BLOCK.containsKey(val)) block = BuiltInRegistries.BLOCK.get(val);
                 }
                 blocks[i] = block;
             }
             Block universal = null;
             if (practice.has("default")) {
                 var val = ResourceLocation.parse(practice.get("default").getAsString());
-                if (ForgeRegistries.BLOCKS.containsKey(val)) universal = ForgeRegistries.BLOCKS.getValue(val);
+                if (BuiltInRegistries.BLOCK.containsKey(val)) universal = BuiltInRegistries.BLOCK.get(val);
             }
             registerDyableBlocks(blocks, universal);
         } else {
@@ -108,14 +111,14 @@ public class SpiritTransfusions {
                 Item item = null;
                 if (practice.has(key)) {
                     var val = ResourceLocation.parse(practice.get(key).getAsString());
-                    if (ForgeRegistries.ITEMS.containsKey(val)) item = ForgeRegistries.ITEMS.getValue(val);
+                    if (BuiltInRegistries.ITEM.containsKey(val)) item = BuiltInRegistries.ITEM.get(val);
                 }
                 items[i] = item;
             }
             Item universal = null;
             if (practice.has("default")) {
                 var val = ResourceLocation.parse(practice.get("default").getAsString());
-                if (ForgeRegistries.ITEMS.containsKey(val)) universal = ForgeRegistries.ITEMS.getValue(val);
+                if (BuiltInRegistries.ITEM.containsKey(val)) universal = BuiltInRegistries.ITEM.get(val);
             }
             registerDyableItems(items, universal);
         }
@@ -129,10 +132,10 @@ public class SpiritTransfusions {
         TRANSFUSIONS_FROM_JSON.data = new HashMap<>();
 
         register(Items.GLASS_BOTTLE, Spirits.EARTH, 13,
-                PotionUtils.setPotion(new ItemStack(Items.POTION), OtherversePotions.HEAVINESS_POTION.get()), null);
+                PotionContents.createItemStack(Items.POTION, OtherversePotions.HEAVINESS_POTION), null);
 
         register(Items.GLASS_BOTTLE, Spirits.AIR, 13,
-                PotionUtils.setPotion(new ItemStack(Items.POTION), OtherversePotions.LEVITATION_POTION.get()), null);
+                PotionContents.createItemStack(Items.POTION, OtherversePotions.LEVITATION_POTION), null);
 
         registerDyableBlocks(new Block[]{
                 Blocks.WHITE_TERRACOTTA, Blocks.LIGHT_GRAY_TERRACOTTA, Blocks.GRAY_TERRACOTTA,
@@ -332,7 +335,7 @@ public class SpiritTransfusions {
 
     @SubscribeEvent
     public static void onUseItem(RightClickBlock event) {
-        if (!event.getItemStack().hasTag() || !event.getItemStack().getTag().contains("hallow")) {
+        if (!ItemData.hasTag(event.getItemStack()) || !ItemData.getTag(event.getItemStack()).contains("hallow")) {
             return;
         }
         if (event.getItemStack().getItem() instanceof BlockItem && !event.getEntity().isShiftKeyDown()) return;
@@ -340,7 +343,7 @@ public class SpiritTransfusions {
         var spiritTransfusions = ALL_SPIRIT_TRANSFUSIONS.data;
         var originalState = event.getLevel().getBlockState(event.getPos());
         Item inputItem = originalState.getBlock().asItem();
-        CompoundTag hallowTag = event.getItemStack().getTag().getCompound("hallow");
+        CompoundTag hallowTag = ItemData.getTag(event.getItemStack()).getCompound("hallow");
         int spiritCount = hallowTag.getInt("spirit_count");
         SpiritType spiritType = Spirits.spiritsByLabel.get(hallowTag.getString("spirit_type"));
         if (!spiritTransfusions.containsKey(inputItem)) {
@@ -422,7 +425,7 @@ public class SpiritTransfusions {
         stack.shrink(1);
         ItemStack newstack = stack.copy();
         newstack.setCount(1);
-        tag = newstack.getTag().getCompound("hallow");
+        tag = ItemData.getTag(newstack).getCompound("hallow");
         tag.putInt("spirit_count", tag.getInt("spirit_count") - spentSpirits);
         if (!p.addItem(newstack)) {
             p.drop(newstack, false);
@@ -440,20 +443,20 @@ public class SpiritTransfusions {
 
         ItemStack sourceItem = sourceFocus.getItemNotMob();
 
-        if (sourceItem == null || !sourceItem.hasTag()) return;
-        var isTablet = sourceItem.getItem() instanceof SpiritItem && sourceItem.getTag().contains("linked_position_x");
-        if (!isTablet && !sourceItem.getTag().contains("hallow")) return;
+        if (sourceItem == null || !ItemData.hasTag(sourceItem)) return;
+        var isTablet = sourceItem.getItem() instanceof SpiritItem && ItemData.getTag(sourceItem).contains("linked_position_x");
+        if (!isTablet && !ItemData.getTag(sourceItem).contains("hallow")) return;
         if (!diagram.allFocusPositions.contains(targetFocusPos)) return;
 
         SpiritType spiritType;
         int spiritAmount;
         if (isTablet) {
-            var tag = sourceItem.getTag();
+            var tag = ItemData.getTag(sourceItem);
             var spiritLabel = tag.getString("spirit_type");
             spiritType = Spirits.spiritsByLabel.get(spiritLabel);
             spiritAmount = HallowHelper.getShrineSpiritCountFromTablet(tag, spiritType);
         } else {
-            CompoundTag hallowTag = sourceItem.getTag().getCompound("hallow");
+            CompoundTag hallowTag = ItemData.getTag(sourceItem).getCompound("hallow");
             spiritType = Spirits.spiritsByLabel.get(hallowTag.getString("spirit_type"));
             spiritAmount = hallowTag.getInt("spirit_count");
         }
@@ -468,7 +471,7 @@ public class SpiritTransfusions {
         }
 
         ItemStack inputItem = targetFocus.getItem();
-        if (inputItem.hasTag() && inputItem.getTag().contains("hallow")) return;
+        if (ItemData.hasTag(inputItem) && ItemData.getTag(inputItem).contains("hallow")) return;
         var spiritTransfusions = ALL_SPIRIT_TRANSFUSIONS.data;
         var transfusions = spiritTransfusions.get(inputItem.getItem());
         if (transfusions == null) {

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.mixin;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.diagrams.DiagramManager;
 import net.minecraft.core.BlockPos;
@@ -28,7 +29,7 @@ public abstract class FallingBlockEntityInjector extends Entity {
     public ItemEntity spawnAtLocation(ItemLike block) {
         if (hallowTag == null) return this.spawnAtLocation(block, 0);
         var stack = new ItemStack(block);
-        stack.getOrCreateTag().put("hallow", hallowTag);
+        ItemData.getOrCreateTag(stack).put("hallow", hallowTag);
         return this.spawnAtLocation(stack, 0);
     }
 

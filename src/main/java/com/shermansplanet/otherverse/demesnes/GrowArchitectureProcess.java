@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.minecraft.world.phys.Vec3;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.diagrams.BlockFocus;
@@ -40,7 +41,7 @@ public class GrowArchitectureProcess extends DiagramProcess {
         dy = maxSourcePos.getY() - minCopyPos.getY() + 1;
         dz = maxSourcePos.getZ() - minCopyPos.getZ() + 1;
         level = (ServerLevel) beaconFocus.getFocusLevel();
-        bounds = new AABB(demesne.minPos, demesne.maxPos);
+        bounds = new AABB(Vec3.atLowerCornerOf(demesne.minPos), Vec3.atLowerCornerOf(demesne.maxPos));
     }
 
     @Override

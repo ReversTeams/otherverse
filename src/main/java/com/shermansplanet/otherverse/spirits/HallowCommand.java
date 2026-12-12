@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.spirits;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
@@ -31,7 +32,7 @@ public class HallowCommand {
         hallowTag.putString("spirit_type", st);
         hallowTag.putInt("spirit_count", ctx.getArgument("count", Integer.class));
         hallowTag.putInt("capacity", ctx.getArgument("capacity", Integer.class));
-        item.getOrCreateTag().put("hallow", hallowTag);
+        ItemData.getOrCreateTag(item).put("hallow", hallowTag);
         return 1;
     }
 }

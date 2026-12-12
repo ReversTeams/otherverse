@@ -1,5 +1,7 @@
 package com.shermansplanet.otherverse.binding;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -16,15 +18,16 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.FishingHook;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.*;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -34,7 +37,7 @@ import java.util.*;
  * The fake player is shared per level and is set up from the mob's state before every action, then the results
  * (items, effects, movement, item cooldowns) are copied back onto the mob.
  */
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class MobItemUser {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final GameProfile PROFILE = new GameProfile(UUID.fromString("6f1c2b3e-8a4d-4c1e-9f7a-0e5d3c2b1a90"), "[Otherverse]");
@@ -136,19 +139,19 @@ public class MobItemUser {
             if (stack.isEmpty()) return false;
             if (finishes) {
                 var before = stack.copy();
-                var result = ForgeEventFactory.onItemUseFinish(player, before.copy(), 0, stack.finishUsingItem(level, player));
+                var result = EventHooks.onItemUseFinish(player, before.copy(), 0, stack.finishUsingItem(level, player));
                 if (result != stack) player.setItemInHand(InteractionHand.MAIN_HAND, result);
                 if (before.getItem() instanceof PotionItem) {
                     // Instant effects (healing, harming) hit the fake player and leave no trace to copy back.
-                    for (var effect : PotionUtils.getMobEffects(before)) {
-                        if (effect.getEffect().isInstantenous()) {
-                            effect.getEffect().applyInstantenousEffect(null, null, mob, effect.getAmplifier(), 1.0);
+                    for (var effect : before.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects()) {
+                        if (effect.getEffect().value().isInstantenous()) {
+                            effect.getEffect().value().applyInstantenousEffect(null, null, mob, effect.getAmplifier(), 1.0);
                         }
                     }
                 }
             } else {
-                var timeLeft = stack.getUseDuration() - heldTicks;
-                if (!ForgeEventFactory.onUseItemStop(player, stack, timeLeft)) {
+                var timeLeft = stack.getUseDuration(player) - heldTicks;
+                if (!EventHooks.onUseItemStop(player, stack, timeLeft)) {
                     stack.releaseUsing(level, player, timeLeft);
                 }
             }
@@ -170,7 +173,7 @@ public class MobItemUser {
         inventory.items.set(0, mob.getItemBySlot(EquipmentSlot.MAINHAND));
         inventory.offhand.set(0, mob.getItemBySlot(EquipmentSlot.OFFHAND));
         for (var slot : EquipmentSlot.values()) {
-            if (slot.getType() == EquipmentSlot.Type.ARMOR) {
+            if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                 inventory.armor.set(slot.getIndex(), mob.getItemBySlot(slot));
             }
         }
@@ -220,7 +223,7 @@ public class MobItemUser {
         copyEquipmentBack(mob, EquipmentSlot.OFFHAND, inventory.offhand.get(0));
         inventory.offhand.set(0, ItemStack.EMPTY);
         for (var slot : EquipmentSlot.values()) {
-            if (slot.getType() == EquipmentSlot.Type.ARMOR) {
+            if (slot.getType() == EquipmentSlot.Type.HUMANOID_ARMOR) {
                 copyEquipmentBack(mob, slot, inventory.armor.get(slot.getIndex()));
                 inventory.armor.set(slot.getIndex(), ItemStack.EMPTY);
             }
@@ -231,7 +234,7 @@ public class MobItemUser {
         }
 
         // Effects
-        var after = new HashMap<MobEffect, MobEffectInstance>();
+        var after = new HashMap<net.minecraft.core.Holder<MobEffect>, MobEffectInstance>();
         for (var effect : player.getActiveEffects()) after.put(effect.getEffect(), effect);
         for (var effect : new ArrayList<>(mob.getActiveEffects())) {
             if (!after.containsKey(effect.getEffect())) mob.removeEffect(effect.getEffect());

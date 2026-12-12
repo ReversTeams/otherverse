@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.Optional;
 
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityInjector extends Entity implements net.minecraftforge.common.extensions.IForgeLivingEntity, ISoundGetter {
+public abstract class LivingEntityInjector extends Entity implements net.neoforged.neoforge.common.extensions.ILivingEntityExtension, ISoundGetter {
 
     @Shadow
     private Optional<BlockPos> lastClimbablePos = Optional.empty();

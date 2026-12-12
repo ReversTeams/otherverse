@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.MobTransfusions;
@@ -17,7 +19,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -47,12 +48,12 @@ public record PracticeWorldUpdateMessage(
             buffer.writeInt(Item.getId(transfusions.getKey()));
             buffer.writeByte(transfusions.getValue().size());
             for (var transfusion : transfusions.getValue()) {
-                buffer.writeItem(transfusion.output());
+                ItemStack.OPTIONAL_STREAM_CODEC.encode((RegistryFriendlyByteBuf) buffer, transfusion.output());
                 buffer.writeShort(transfusion.price());
                 buffer.writeByte(transfusion.spiritType().id());
                 var hasBlock = transfusion.blockOutput() != null;
                 buffer.writeBoolean(hasBlock);
-                if (hasBlock) buffer.writeResourceLocation(ForgeRegistries.BLOCKS.getKey(transfusion.blockOutput()));
+                if (hasBlock) buffer.writeResourceLocation(BuiltInRegistries.BLOCK.getKey(transfusion.blockOutput()));
             }
         }
         buffer.writeShort(mobTransfusions.size());
@@ -60,7 +61,7 @@ public record PracticeWorldUpdateMessage(
             transfusions.getKey().encode(buffer);
             buffer.writeShort(transfusions.getValue().size());
             for (var transfusion : transfusions.getValue()) {
-                buffer.writeItem(transfusion.destItem());
+                ItemStack.OPTIONAL_STREAM_CODEC.encode((RegistryFriendlyByteBuf) buffer, transfusion.destItem());
                 buffer.writeShort(transfusion.price());
                 buffer.writeShort(transfusion.entityTypes().size());
                 for (var et : transfusion.entityTypes()) {
@@ -113,12 +114,12 @@ public record PracticeWorldUpdateMessage(
             var list = new ArrayList<SpiritTransfusions.SpiritTransfusionData>();
             var dataSize = buffer.readByte();
             for (int ii = 0; ii < dataSize; ii++) {
-                var output = buffer.readItem();
+                var output = ItemStack.OPTIONAL_STREAM_CODEC.decode((RegistryFriendlyByteBuf) buffer);
                 var price = buffer.readShort();
                 var spiritType = Spirits.spiritsById.get((int) buffer.readByte());
                 var hasBlock = buffer.readBoolean();
                 if (hasBlock) {
-                    Block block = ForgeRegistries.BLOCKS.getValue(buffer.readResourceLocation());
+                    Block block = BuiltInRegistries.BLOCK.get(buffer.readResourceLocation());
                     list.add(new SpiritTransfusions.SpiritTransfusionData(spiritType, output, price, block));
                 } else {
                     list.add(new SpiritTransfusions.SpiritTransfusionData(spiritType, output, price, null));
@@ -135,7 +136,7 @@ public record PracticeWorldUpdateMessage(
             var list = new ArrayList<MobTransfusions.MobTransfusionData>();
             var transfusionCount = buffer.readShort();
             for (var ii = 0; ii < transfusionCount; ii++) {
-                var item = buffer.readItem();
+                var item = ItemStack.OPTIONAL_STREAM_CODEC.decode((RegistryFriendlyByteBuf) buffer);
                 var price = buffer.readShort();
                 var etcount = buffer.readShort();
                 var etset = new HashSet<EntityType<?>>();

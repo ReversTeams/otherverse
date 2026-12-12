@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -15,7 +16,6 @@ import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 import virtuoel.pehkui.api.ScaleTypes;
 
@@ -137,7 +137,7 @@ public class DemesnesWave {
 
     @SuppressWarnings("unchecked")
     private static void register(ResourceLocation resourceLocation, EntityTag[] entityTags) {
-        var type = ForgeRegistries.ENTITY_TYPES.getValue(resourceLocation);
+        var type = BuiltInRegistries.ENTITY_TYPE.get(resourceLocation);
         if (type == null) return;
         register((EntityType<? extends Mob>) type, entityTags);
     }
@@ -243,7 +243,7 @@ public class DemesnesWave {
                 mob.setItemSlot(EquipmentSlot.HEAD, Items.LEATHER_HELMET.getDefaultInstance());
             }
         }
-        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(bestPos), MobSpawnType.EVENT, null, null);
+        mob.finalizeSpawn(level, level.getCurrentDifficultyAt(bestPos), MobSpawnType.EVENT, null);
         level.addFreshEntityWithPassengers(mob);
         mob.getPersistentData().putBoolean("demesnes_challenger", true);
         mob.getPersistentData().putString("demesnes_claimant", ritual.claimant.getGameProfile().getName());
@@ -251,7 +251,7 @@ public class DemesnesWave {
     }
 
     private EntityTag getDimensionTag(ServerLevel level) {
-        var name = level.dimensionTypeId().location().getPath();
+        var name = level.dimensionTypeRegistration().unwrapKey().orElseThrow().location().getPath();
         return switch (name) {
             case "overworld" -> EntityTag.OVERWORLD;
             case "the_nether" -> EntityTag.NETHER;

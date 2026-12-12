@@ -1,5 +1,9 @@
 package com.shermansplanet.otherverse.binding;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.OtherverseConfig;
@@ -21,16 +25,14 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+// No active event handlers (they are commented out below), so no @EventBusSubscriber: NeoForge rejects empty subscribers.
 public class FleshbindingManager {
 
     public static final int FLESHBINDING_HP = 10;
@@ -45,7 +47,7 @@ public class FleshbindingManager {
     }
 
 //    @SubscribeEvent
-//    public static void onEntityHurt(LivingDamageEvent event) {
+//    public static void onEntityHurt(LivingIncomingDamageEvent event) {
 //        if (!SightManager.shouldRenderSight()) return;
 //        var entity = event.getEntity();
 //        if (entity.getType() == EntityType.PLAYER) return;
@@ -89,7 +91,7 @@ public class FleshbindingManager {
             if (primes.contains(cc.item.getItem())) {
                 circleWithPrime = cc;
             }
-            var path = ForgeRegistries.ITEMS.getKey(cc.item.getItem()).toString();
+            var path = BuiltInRegistries.ITEM.getKey(cc.item.getItem()).toString();
             if (texturesByLabel.containsKey(path) || cc.item.is(ItemTags.PLANKS) || cc.item.is(ItemTags.LOGS)) {
                 material = path;
                 circleWithMaterial = cc;
@@ -138,10 +140,10 @@ public class FleshbindingManager {
     }
 
     public static void addWoodTextures() {
-        for (var item : ForgeRegistries.ITEMS) {
+        for (var item : BuiltInRegistries.ITEM) {
             var instance = item.getDefaultInstance();
             if (!instance.is(ItemTags.PLANKS) && !instance.is(ItemTags.LOGS)) continue;
-            var key = ForgeRegistries.ITEMS.getKey(item);
+            var key = BuiltInRegistries.ITEM.getKey(item);
             var val = ResourceLocation.fromNamespaceAndPath(key.getNamespace(), "textures/block/" + key.getPath() + ".png");
             texturesByLabel.put(key.toString(), val);
         }

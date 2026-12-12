@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.integrations.jei;
+import net.minecraft.world.item.SpawnEggItem;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
@@ -13,6 +14,9 @@ import com.shermansplanet.otherverse.spirits.SpiritLabeler;
 import com.shermansplanet.otherverse.spirits.SpiritTransfusions;
 import com.shermansplanet.otherverse.spirits.Spirits;
 import mezz.jei.api.IModPlugin;
+import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.runtime.IJeiRuntime;
+import java.util.List;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.recipe.RecipeIngredientRole;
@@ -20,14 +24,17 @@ import mezz.jei.api.registration.IRecipeCatalystRegistration;
 import mezz.jei.api.registration.IRecipeCategoryRegistration;
 import mezz.jei.api.registration.IRecipeRegistration;
 import mezz.jei.api.registration.ISubtypeRegistration;
+import mezz.jei.api.ingredients.subtypes.ISubtypeInterpreter;
+import mezz.jei.api.ingredients.subtypes.UidContext;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.common.ForgeSpawnEggItem;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.common.DeferredSpawnEggItem;
+import com.shermansplanet.otherverse.DistExecutor;
+import com.shermansplanet.otherverse.net.PacketContext;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -38,9 +45,34 @@ import java.util.function.Supplier;
 public class OtherverseJeiPlugin implements IModPlugin {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static IRecipeRegistration registry;
+    // 1.21 port: registration objects are locked once JEI (or TooManyRecipeViewers) finishes loading plugins.
+    // Practice-world recipes usually arrive later (from the server), so they go through the runtime instead.
+    private static boolean inRegistration = false;
+    private static IJeiRuntime runtime;
+
+    @Override
+    public void onRuntimeAvailable(IJeiRuntime jeiRuntime) {
+        runtime = jeiRuntime;
+    }
+
+    @Override
+    public void onRuntimeUnavailable() {
+        runtime = null;
+    }
+
+    private static <T> void add(RecipeType<T> type, List<T> recipes) {
+        if (recipes.isEmpty()) return;
+        try {
+            if (inRegistration && registry != null) registry.addRecipes(type, recipes);
+            else if (runtime != null) runtime.getRecipeManager().addRecipes(type, recipes);
+            else LOGGER.warn("Pact Magic: no JEI registration or runtime available for {}", type.getUid());
+        } catch (Exception e) {
+            LOGGER.warn("Pact Magic: recipe viewer rejected {} recipes: {}", type.getUid(), e.toString());
+        }
+    }
     private static final ResourceLocation UID = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "jei_plugin");
 
-    public static void handleWorldUpdate(PracticeWorldUpdateMessage msg, Supplier<NetworkEvent.Context> ctx) {
+    public static void handleWorldUpdate(PracticeWorldUpdateMessage msg, Supplier<PacketContext> ctx) {
         SpiritLabeler.SPIRIT_TYPE_OF.data = msg.spiritMappings();
         SpiritTransfusions.ALL_SPIRIT_TRANSFUSIONS.data = msg.spiritTransfusions();
         MobTransfusions.ALL_MOB_TRANSFUSIONS.data = msg.mobTransfusions();
@@ -55,11 +87,24 @@ public class OtherverseJeiPlugin implements IModPlugin {
 
     public static void tryAddEgg(IRecipeLayoutBuilder builder, ItemStack input) {
         if (!input.is(OtherverseItems.IDOL.get())) return;
-        var egg = ForgeSpawnEggItem.fromEntityType(IdolItem.getType(input));
+        var egg = SpawnEggItem.byId(IdolItem.getType(input));
         if (egg == null) return;
         builder.addInvisibleIngredients(RecipeIngredientRole.INPUT).addItemStack(egg.getDefaultInstance());
         builder.addInvisibleIngredients(RecipeIngredientRole.OUTPUT).addItemStack(egg.getDefaultInstance());
     }
+
+    private static final ISubtypeInterpreter<ItemStack> CUSTOM_DATA_SUBTYPES = new ISubtypeInterpreter<>() {
+        @Override
+        public Object getSubtypeData(ItemStack stack, UidContext context) {
+            return stack.get(DataComponents.CUSTOM_DATA);
+        }
+
+        @Override
+        public String getLegacyStringSubtypeInfo(ItemStack stack, UidContext context) {
+            var data = stack.get(DataComponents.CUSTOM_DATA);
+            return data == null ? "" : data.toString();
+        }
+    };
 
     @Override
     public ResourceLocation getPluginUid() {
@@ -68,8 +113,9 @@ public class OtherverseJeiPlugin implements IModPlugin {
 
     @Override
     public void registerItemSubtypes(ISubtypeRegistration registration) {
-        registration.useNbtForSubtypes(OtherverseItems.IDOL.get());
-        registration.useNbtForSubtypes(OtherverseItems.CHALK.get());
+        // useNbtForSubtypes was removed in JEI 19: compare the custom_data component instead
+        registration.registerSubtypeInterpreter(OtherverseItems.IDOL.get(), CUSTOM_DATA_SUBTYPES);
+        registration.registerSubtypeInterpreter(OtherverseItems.CHALK.get(), CUSTOM_DATA_SUBTYPES);
     }
 
     @Override
@@ -101,7 +147,12 @@ public class OtherverseJeiPlugin implements IModPlugin {
             PracticeWorldManager.noJeiPending = true;
             return;
         }
-        addPracticeRecipes();
+        inRegistration = true;
+        try {
+            addPracticeRecipes();
+        } finally {
+            inRegistration = false;
+        }
     }
 
     public static void addPracticeRecipes() {
@@ -114,13 +165,13 @@ public class OtherverseJeiPlugin implements IModPlugin {
                 if (PracticeWorldManager.jeiInitialized) return;
                 var colorRecipes = new ArrayList<TransfusionRecipe>();
                 var smeltingRecipes = new ArrayList<TransfusionRecipe>();
-                registry.addRecipes(SpiritExtractionRecipeCategory.TYPE, SpiritLabeler.GenerateRecipes());
-                registry.addRecipes(TransfusionRecipeCategory.TYPE, SpiritTransfusions.GenerateRecipes(colorRecipes, smeltingRecipes));
-                registry.addRecipes(TransfusionRecipeCategory.TYPE, MobTransfusions.GenerateRecipes(smeltingRecipes));
-                registry.addRecipes(ColorTransfusionRecipeCategory.TYPE, colorRecipes);
-                registry.addRecipes(SmeltingTransfusionRecipeCategory.TYPE, smeltingRecipes);
-                registry.addRecipes(BindingRecipeCategory.TYPE, MobBindingInfluenceUtils.GenerateRecipes());
-                registry.addRecipes(BiomeCodeRecipeCategory.TYPE, BiomeCodeAssigner.GenerateRecipes());
+                add(SpiritExtractionRecipeCategory.TYPE, SpiritLabeler.GenerateRecipes());
+                add(TransfusionRecipeCategory.TYPE, SpiritTransfusions.GenerateRecipes(colorRecipes, smeltingRecipes));
+                add(TransfusionRecipeCategory.TYPE, MobTransfusions.GenerateRecipes(smeltingRecipes));
+                add(ColorTransfusionRecipeCategory.TYPE, colorRecipes);
+                add(SmeltingTransfusionRecipeCategory.TYPE, smeltingRecipes);
+                add(BindingRecipeCategory.TYPE, MobBindingInfluenceUtils.GenerateRecipes());
+                add(BiomeCodeRecipeCategory.TYPE, BiomeCodeAssigner.GenerateRecipes());
                 FleshbindingManager.addWoodTextures();
                 LOGGER.debug("PRACTICE RECIPES ADDED");
                 PracticeWorldManager.jeiInitialized = true;

@@ -1,48 +1,36 @@
 package com.shermansplanet.otherverse;
 
-import com.google.gson.JsonObject;
-import net.minecraft.advancements.critereon.*;
-import net.minecraft.resources.ResourceLocation;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.advancements.critereon.ContextAwarePredicate;
+import net.minecraft.advancements.critereon.EntityPredicate;
+import net.minecraft.advancements.critereon.SimpleCriterionTrigger;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Optional;
+
+/** Advancement trigger "otherverse:perform_practice" (registered in Otherverse#TRIGGERS). */
 public class PracticeTrigger extends SimpleCriterionTrigger<PracticeTrigger.TriggerInstance> {
-    static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "perform_practice");
-
-    @Override
-    public ResourceLocation getId() {
-        return ID;
-    }
-
 
     public void trigger(ServerPlayer player, String practiceName) {
-        if(player == null) return;
-        this.trigger(player, (p_59481_) -> p_59481_.matches(practiceName));
+        if (player == null) return;
+        this.trigger(player, instance -> instance.matches(practiceName));
     }
 
     @Override
-    protected TriggerInstance createInstance(JsonObject json, ContextAwarePredicate predicate, DeserializationContext ctx) {
-        var practice = json.get("practice").getAsString();
-        return new TriggerInstance(practice, predicate);
+    public Codec<TriggerInstance> codec() {
+        return TriggerInstance.CODEC;
     }
 
-    public static class TriggerInstance extends AbstractCriterionTriggerInstance {
-
-        private String practiceName;
-
-        public TriggerInstance(String practice, ContextAwarePredicate predicate) {
-            super(PracticeTrigger.ID, predicate);
-            this.practiceName = practice;
-        }
+    public record TriggerInstance(Optional<ContextAwarePredicate> player, String practice)
+            implements SimpleCriterionTrigger.SimpleInstance {
+        public static final Codec<TriggerInstance> CODEC = RecordCodecBuilder.create(inst -> inst.group(
+                EntityPredicate.ADVANCEMENT_CODEC.optionalFieldOf("player").forGetter(TriggerInstance::player),
+                Codec.STRING.fieldOf("practice").forGetter(TriggerInstance::practice)
+        ).apply(inst, TriggerInstance::new));
 
         public boolean matches(String practiceName) {
-            return this.practiceName.equals(practiceName);
-        }
-
-        @Override
-        public JsonObject serializeToJson(SerializationContext p_59513_) {
-            JsonObject jsonobject = super.serializeToJson(p_59513_);
-            jsonobject.addProperty("practice", practiceName);
-            return jsonobject;
+            return this.practice.equals(practiceName);
         }
     }
 }

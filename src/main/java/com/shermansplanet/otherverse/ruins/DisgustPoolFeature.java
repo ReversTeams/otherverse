@@ -22,7 +22,7 @@ public class DisgustPoolFeature extends Feature<NoneFeatureConfiguration> {
         BlockPos.MutableBlockPos mutPos = ctx.origin().below().mutable();
         var water = Blocks.WATER.defaultBlockState();
         var moss = Blocks.MOSS_BLOCK.defaultBlockState();
-        var grass = Blocks.GRASS.defaultBlockState();
+        var grass = Blocks.SHORT_GRASS.defaultBlockState();
         var tallgrass = Blocks.TALL_GRASS.defaultBlockState();
         var lilypad = Blocks.LILY_PAD.defaultBlockState();
 

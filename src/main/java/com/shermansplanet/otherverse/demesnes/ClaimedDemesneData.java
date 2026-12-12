@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -15,7 +16,6 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.*;
 
@@ -106,7 +106,7 @@ public class ClaimedDemesneData {
         for (var key : namespaces.getAllKeys()) {
             var namespace = namespaces.getString(key);
             var path = paths.getString(key);
-            favoredMaterials.add(ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath(namespace, path)));
+            favoredMaterials.add(BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath(namespace, path)));
         }
 
         favoredSpirits.addAll(tag.getCompound("favoredSpirits").getAllKeys());
@@ -170,7 +170,7 @@ public class ClaimedDemesneData {
         var matTagPath = new CompoundTag();
         for (int i = 0; i < favoredMaterials.size(); i++) {
             var mat = favoredMaterials.get(i);
-            var key = ForgeRegistries.BLOCKS.getKey(mat);
+            var key = BuiltInRegistries.BLOCK.getKey(mat);
             matTagNamespace.putString("material_" + i, key.getNamespace());
             matTagPath.putString("material_" + i, key.getPath());
         }

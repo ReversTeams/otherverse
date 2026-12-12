@@ -1,5 +1,12 @@
 package com.shermansplanet.otherverse.binding;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.CraftingInput;
+import com.shermansplanet.otherverse.Caps;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.OtherversePacketHandler;
@@ -30,22 +37,21 @@ import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
+import com.shermansplanet.otherverse.net.Target;
 import org.checkerframework.checker.units.qual.C;
 import org.slf4j.Logger;
-import oshi.util.tuples.Pair;
+import net.minecraft.util.Tuple;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.GAME)
 public class ContractManager {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -69,7 +75,7 @@ public class ContractManager {
         if(targetPos == null) return false;
         var binding = DiagramManager.getBindingOrBoundMobAt(level, targetPos);
         if(binding == null || binding.mob == null) return false;
-        var contractTag = contract.getOrCreateTag().getCompound("contract");
+        var contractTag = ItemData.getOrCreateTag(contract).getCompound("contract");
         if(binding.contract.equals(contractTag)) return false;
         applyContract(contractTag, binding.mob, false);
         return true;
@@ -147,7 +153,7 @@ public class ContractManager {
         public boolean trySendUpdate(ServerLevel level, int dx, int dy, int dz, AABB bounds, boolean visible) {
             var player = FamiliarManager.getPlayerFromName(level, playerName);
             if (player == null) return false;
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+            OtherversePacketHandler.INSTANCE.send(Target.player(player),
                     new SympathyRangeUpdateMessage(dx, dy, dz, bounds, color, visible));
             return true;
         }
@@ -165,7 +171,7 @@ public class ContractManager {
         CompoundTag contractTag = makeDeciderTag(level, circle, diagram, circle.getBlockPos());
         if (contractTag.isEmpty()) return false;
         ItemStack contract = OtherverseItems.CONTRACT.get().getDefaultInstance();
-        contract.getOrCreateTag().put("contract", contractTag);
+        ItemData.getOrCreateTag(contract).put("contract", contractTag);
         circle.item = contract;
         circle.markUpdated();
         level.playSound(null, circle.getBlockPos(), SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, SoundSource.BLOCKS, 1f, 1f);
@@ -215,7 +221,7 @@ public class ContractManager {
         CompoundTag tag = new CompoundTag();
         ItemStack taskItem = circle.getItem();
         boolean isCrafting = false;
-        ArrayList<Pair<BlockPos, ItemStack>> craftingItemPositions = null;
+        ArrayList<Tuple<BlockPos, ItemStack>> craftingItemPositions = null;
 
         if (taskItem.getItem() instanceof PickaxeItem) {
             tag.putString("type", "break");
@@ -312,7 +318,7 @@ public class ContractManager {
                             if (item.isEmpty() || item.getItem() instanceof ChalkItem) continue;
                             hasSubFilter = true;
                             tag.putInt("filter_" + filterIndex, Item.getId(item.getItem()));
-                            tag.put("tag_item_" + filterIndex, item.getOrCreateTag());
+                            tag.put("tag_item_" + filterIndex, ItemData.getOrCreateTag(item));
                             filterIndex++;
                             continue;
                         }
@@ -334,7 +340,7 @@ public class ContractManager {
                     }
                 }
                 if (isCrafting) {
-                    craftingItemPositions.add(new Pair<>(influencePos.getKey().subtract(influencePos.getValue()), stack));
+                    craftingItemPositions.add(new Tuple<>(influencePos.getKey().subtract(influencePos.getValue()), stack));
                 }
                 tag.putInt("filter_" + filterIndex, Item.getId(stack.getItem()));
                 filterIndex++;
@@ -351,7 +357,7 @@ public class ContractManager {
                     tag.put("position_" + positionIndex, new PositionOrSpindle(blockFocus).toTag());
                 } else {
                     var blockEntity = level.getBlockEntity(pos);
-                    if (blockEntity != null && blockEntity.getCapability(ForgeCapabilities.ITEM_HANDLER).isPresent()) {
+                    if (blockEntity != null && Caps.itemHandler(blockEntity).isPresent()) {
                         tag.putInt("inventory_" + blockIndex, Item.getId(blockItem.getItem()));
                     } else {
                         tag.putInt("block_" + blockIndex, Item.getId(blockItem.getItem()));
@@ -373,7 +379,7 @@ public class ContractManager {
                     if (!(level.getBlockEntity(pos) instanceof ChalkCircle cc) || cc.getItem().isEmpty() || cc.isEmpty())
                         continue;
                     var stack = cc.getItem();
-                    craftingItemPositions.add(new Pair<>(pos.subtract(circle.getPos()), stack));
+                    craftingItemPositions.add(new Tuple<>(pos.subtract(circle.getPos()), stack));
                     tag.putInt("filter_" + filterIndex, Item.getId(stack.getItem()));
                     filterIndex++;
                     taken.add(pos);
@@ -385,7 +391,7 @@ public class ContractManager {
             for (var n = 0; n < 4; n++) {
                 for (int i = 0; i < craftingItemPositions.size(); i++) {
                     var pos = craftingItemPositions.get(i).getA();
-                    craftingItemPositions.set(i, new Pair<>(
+                    craftingItemPositions.set(i, new Tuple<>(
                             new BlockPos(pos.getZ(), 0, -pos.getX()), craftingItemPositions.get(i).getB()));
                 }
                 var minX = Integer.MAX_VALUE;
@@ -400,15 +406,16 @@ public class ContractManager {
                 }
                 var width = maxX - minX + 1;
                 var height = maxZ - minZ + 1;
-                CraftingContainer craftingContainer = new TransientCraftingContainer(new DiagramCraftingMenu(), width, height);
+                var craftingItems = net.minecraft.core.NonNullList.withSize(width * height, ItemStack.EMPTY);
                 for (var pair : craftingItemPositions) {
-                    craftingContainer.setItem((pair.getA().getX() - minX) + (maxZ - pair.getA().getZ()) * width, pair.getB());
+                    craftingItems.set((pair.getA().getX() - minX) + (maxZ - pair.getA().getZ()) * width, pair.getB());
                 }
-                Optional<CraftingRecipe> recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftingContainer, level);
+                CraftingInput craftingInput = CraftingInput.of(width, height, craftingItems);
+                Optional<RecipeHolder<CraftingRecipe>> recipe = level.getServer().getRecipeManager().getRecipeFor(RecipeType.CRAFTING, craftingInput, level);
                 if (recipe.isPresent()) {
                     foundRecipe = true;
-                    tag.putString("recipe_id", recipe.get().getId().toString());
-                    tag.putInt("recipe_result", Item.getId(recipe.get().getResultItem(level.registryAccess()).getItem()));
+                    tag.putString("recipe_id", recipe.get().id().toString());
+                    tag.putInt("recipe_result", Item.getId(recipe.get().value().getResultItem(level.registryAccess()).getItem()));
                     break;
                 }
             }
@@ -427,10 +434,10 @@ public class ContractManager {
 
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
-        if (!event.getItemStack().hasTag()) {
+        if (!ItemData.hasTag(event.getItemStack())) {
             return;
         }
-        CompoundTag tag = event.getItemStack().getTag();
+        CompoundTag tag = ItemData.getTag(event.getItemStack());
         if (tag == null || !tag.contains("contract")) {
             return;
         }
@@ -586,7 +593,7 @@ public class ContractManager {
         for (var g : mob.goalSelector.getAvailableGoals()) {
             if (g.getGoal() instanceof BoundGoal bg) {
                 bg.setContract(contractTag, fromPlayerClick);
-                OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+                OtherversePacketHandler.INSTANCE.send(Target.all(),
                         new BindingUpdateMessage(mob, BindingUpdateMessage.BindingUpdateType.CONTRACT, BindingUpdateMessage.BindingType.UNBOUND, false));
                 return;
             }

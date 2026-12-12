@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.integrations.jei;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -26,7 +27,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -176,7 +176,7 @@ public class BindingRecipeCategory implements IRecipeCategory<BindingRecipe> {
             graphics.drawString(mc.font, startstring, 4, h, color, false);
             icon1.draw(graphics, x, h);
             var implementData = ImplementManager.getImplementData(Minecraft.getInstance().player);
-            if (!implementData.isEmpty() && ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(implementData.getString("item"))) == Items.CHAIN) {
+            if (!implementData.isEmpty() && BuiltInRegistries.ITEM.get(ResourceLocation.parse(implementData.getString("item"))) == Items.CHAIN) {
                 coeff = 2;
                 color = ImplementManager.IMPLEMENT_UI_COLOR;
             }

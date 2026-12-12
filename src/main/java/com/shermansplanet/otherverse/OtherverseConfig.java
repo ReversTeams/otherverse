@@ -1,32 +1,32 @@
 package com.shermansplanet.otherverse;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.common.ForgeConfigSpec;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.*;
 
 public class OtherverseConfig {
-    public static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
-    public static final ForgeConfigSpec SPEC;
+    public static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    public static final ModConfigSpec SPEC;
 
-    public static final ForgeConfigSpec.ConfigValue<Boolean> DEMESNES_MOB_GRIEFING;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> UNBINDABLE_MOBS;
-    public static final ForgeConfigSpec.ConfigValue<Integer> DEMESNES_PERK_COUNT;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> SKIPPED_PERKS;
-    public static final ForgeConfigSpec.ConfigValue<Float> BINDING_COST;
-    public static final ForgeConfigSpec.ConfigValue<Float> BINDING_ATTACK_CUTOFF;
-    public static final ForgeConfigSpec.ConfigValue<Float> BINDING_ATTACK_CUTOFF_ANY;
-    public static final ForgeConfigSpec.ConfigValue<Boolean> POSITIVE_BINDING_ANGER;
-    public static final ForgeConfigSpec.ConfigValue<Integer> TOTAL_SELF;
-    public static final ForgeConfigSpec.ConfigValue<Integer> DAILY_SELF;
-    public static final ForgeConfigSpec.ConfigValue<Integer> ADVANCEMENT_SELF;
-    public static final ForgeConfigSpec.ConfigValue<Boolean> BEDROCK_REMOVAL;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> DIMENSIONAL_PRIMES;
-    public static final ForgeConfigSpec.ConfigValue<List<? extends String>> SIGHT_ITEMS;
-    public static final ForgeConfigSpec.ConfigValue<Boolean> CAN_REDO_RITUALS;
+    public static final ModConfigSpec.ConfigValue<Boolean> DEMESNES_MOB_GRIEFING;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> UNBINDABLE_MOBS;
+    public static final ModConfigSpec.ConfigValue<Integer> DEMESNES_PERK_COUNT;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> SKIPPED_PERKS;
+    public static final ModConfigSpec.ConfigValue<Float> BINDING_COST;
+    public static final ModConfigSpec.ConfigValue<Float> BINDING_ATTACK_CUTOFF;
+    public static final ModConfigSpec.ConfigValue<Float> BINDING_ATTACK_CUTOFF_ANY;
+    public static final ModConfigSpec.ConfigValue<Boolean> POSITIVE_BINDING_ANGER;
+    public static final ModConfigSpec.ConfigValue<Integer> TOTAL_SELF;
+    public static final ModConfigSpec.ConfigValue<Integer> DAILY_SELF;
+    public static final ModConfigSpec.ConfigValue<Integer> ADVANCEMENT_SELF;
+    public static final ModConfigSpec.ConfigValue<Boolean> BEDROCK_REMOVAL;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> DIMENSIONAL_PRIMES;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> SIGHT_ITEMS;
+    public static final ModConfigSpec.ConfigValue<Boolean> CAN_REDO_RITUALS;
 
     private static HashMap<String, HashSet<Item>> dimensionalPrimes;
     private static HashSet<Item> sightItems;
@@ -37,13 +37,13 @@ public class OtherverseConfig {
             for (var entry : DIMENSIONAL_PRIMES.get()) {
                 var parts = entry.split("=");
                 if (parts.length != 2) continue;
-                var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(parts[1]));
+                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(parts[1]));
                 if (item == null) continue;
                 if (!dimensionalPrimes.containsKey(parts[0])) dimensionalPrimes.put(parts[0], new HashSet<>());
                 dimensionalPrimes.get(parts[0]).add(item);
             }
         }
-        var id = level.dimensionTypeId().location().toString();
+        var id = level.dimensionTypeRegistration().unwrapKey().orElseThrow().location().toString();
         if (!dimensionalPrimes.containsKey(id)) id = "default";
         return dimensionalPrimes.get(id);
     }
@@ -78,7 +78,7 @@ public class OtherverseConfig {
         if(sightItems == null){
             sightItems = new HashSet<>();
             for(var itemString : SIGHT_ITEMS.get()){
-                var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(itemString));
+                var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemString));
                 if (item == null) continue;
                 sightItems.add(item);
             }

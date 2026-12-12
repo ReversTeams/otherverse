@@ -7,9 +7,9 @@ import java.util.HashSet;
 import java.util.List;
 
 import com.shermansplanet.otherverse.registries.OtherverseItems;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Container;
+import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
@@ -20,7 +20,7 @@ import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 
-public class TransfusionRecipe implements Recipe<Container> {
+public class TransfusionRecipe implements Recipe<RecipeInput> {
 
     private ResourceLocation id;
 
@@ -43,8 +43,7 @@ public class TransfusionRecipe implements Recipe<Container> {
         }
     }
 
-    @Override
-    public ResourceLocation getId() {
+        public ResourceLocation getId() {
         return id;
     }
 
@@ -61,12 +60,12 @@ public class TransfusionRecipe implements Recipe<Container> {
     // IGNORE BELOW
 
     @Override
-    public boolean matches(Container p_44002_, Level p_44003_) {
+    public boolean matches(RecipeInput p_44002_, Level p_44003_) {
         return false;
     }
 
     @Override
-    public ItemStack assemble(Container p_44001_, RegistryAccess p_267165_) {
+    public ItemStack assemble(RecipeInput p_44001_, HolderLookup.Provider p_267165_) {
         return null;
     }
 
@@ -76,7 +75,7 @@ public class TransfusionRecipe implements Recipe<Container> {
     }
 
     @Override
-    public ItemStack getResultItem(RegistryAccess p_267052_) {
+    public ItemStack getResultItem(HolderLookup.Provider p_267052_) {
         return ItemStack.EMPTY;
     }
 }

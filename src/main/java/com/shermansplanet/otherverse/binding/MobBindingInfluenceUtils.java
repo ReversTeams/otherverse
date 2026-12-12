@@ -1,4 +1,7 @@
 package com.shermansplanet.otherverse.binding;
+import net.minecraft.tags.EntityTypeTags;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.google.gson.JsonObject;
 import com.mojang.datafixers.util.Pair;
@@ -36,8 +39,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.Tags;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -116,8 +118,8 @@ public class MobBindingInfluenceUtils {
                     antiTags.add(tag);
                 }
             }
-            for (var category : biome.get().getMobSettings().getSpawnerTypes()) {
-                for (var spawnerData : biome.get().getMobSettings().getMobs(category).unwrap()) {
+            for (var category : biome.value().getMobSettings().getSpawnerTypes()) {
+                for (var spawnerData : biome.value().getMobSettings().getMobs(category).unwrap()) {
                     var et = spawnerData.type;
                     if (mobSpirits.containsKey(et) && mobSpirits.get(et) != Spirits.NATURE) continue;
                     if (!mobTags.containsKey(et)) {
@@ -158,8 +160,8 @@ public class MobBindingInfluenceUtils {
     }
 
     public static String getNatureString(Holder<Biome> biome) {
-        for (var category : biome.get().getMobSettings().getSpawnerTypes()) {
-            for (var spawnerData : biome.get().getMobSettings().getMobs(category).unwrap()) {
+        for (var category : biome.value().getMobSettings().getSpawnerTypes()) {
+            for (var spawnerData : biome.value().getMobSettings().getMobs(category).unwrap()) {
                 var spirit = MobBindingInfluenceUtils.mobSpirits.get(spawnerData.type);
                 if (spirit == Spirits.NATURE) return spawnerData.type.toString();
             }
@@ -262,7 +264,7 @@ public class MobBindingInfluenceUtils {
         }
 
         if (!hasDimensionSpirit) {
-            var levelName = level.dimensionTypeId().location().getPath();
+            var levelName = level.dimensionTypeRegistration().unwrapKey().orElseThrow().location().getPath();
             hasDimensionSpirit = true;
             switch (levelName) {
                 case "overworld" -> spiritTypes.add(Spirits.OVERWORLD);
@@ -273,8 +275,8 @@ public class MobBindingInfluenceUtils {
         }
 
         if (!biome.is(Biomes.WINDSWEPT_HILLS) && biome.is(Biomes.WINDSWEPT_GRAVELLY_HILLS)) {
-            for (var category : biome.get().getMobSettings().getSpawnerTypes()) {
-                for (var spawnerData : biome.get().getMobSettings().getMobs(category).unwrap()) {
+            for (var category : biome.value().getMobSettings().getSpawnerTypes()) {
+                for (var spawnerData : biome.value().getMobSettings().getMobs(category).unwrap()) {
                     var spirit = MobBindingInfluenceUtils.mobSpirits.get(spawnerData.type);
                     if (spirit != Spirits.NATURE) continue;
                     spiritTypes.add(0, Spirits.NATURE);
@@ -372,12 +374,12 @@ public class MobBindingInfluenceUtils {
         defaultBindings.put(new ItemOrEntityType(Items.CHAIN), 7);
         defaultBindings.put(new ItemOrEntityType(Items.IRON_BARS), 3);
 
-        var totem = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("alexscaves", "totem_of_possession"));
+        var totem = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("alexscaves", "totem_of_possession"));
         if (totem != null && totem != Items.AIR) defaultBindings.put(new ItemOrEntityType(totem), 60);
 
         GENERATED_BINDINGS.data = new HashMap<>();
 
-        for (Item item : ForgeRegistries.ITEMS) {
+        for (Item item : BuiltInRegistries.ITEM) {
             if (item.getDefaultInstance().is(ItemTags.PIGLIN_REPELLENTS)) {
                 register(EntityType.PIGLIN, item, 3, true);
                 register(EntityType.PIGLIN_BRUTE, item, 3, true);
@@ -389,7 +391,7 @@ public class MobBindingInfluenceUtils {
             register(entityType, Items.LEAD, 9, true);
         }
 
-        for (EntityType entityType : ForgeRegistries.ENTITY_TYPES.getValues()) {
+        for (EntityType entityType : BuiltInRegistries.ENTITY_TYPE.stream().toList()) {
             for (var binding : defaultBindings.entrySet()) {
                 register(entityType, binding.getKey(), binding.getValue(), true);
             }
@@ -462,8 +464,8 @@ public class MobBindingInfluenceUtils {
             }
         }
 
-        if (item.hasTag() && item.getTag().contains("linked_position_x")) {
-            CompoundTag tabletTag = item.getTag();
+        if (ItemData.hasTag(item) && ItemData.getTag(item).contains("linked_position_x")) {
+            CompoundTag tabletTag = ItemData.getTag(item);
             var st = Spirits.spiritsByLabel.get(tabletTag.getString("spirit_type"));
             ItemOrEntityType spiritItem = new ItemOrEntityType(Spirits.spiritItems.get(st).get());
             if (influenceMap.containsKey(spiritItem)) {
@@ -477,8 +479,8 @@ public class MobBindingInfluenceUtils {
             }
         }
 
-        if (item.hasTag() && item.getTag().contains("hallow")) {
-            CompoundTag hallowTag = item.getTag().getCompound("hallow");
+        if (ItemData.hasTag(item) && ItemData.getTag(item).contains("hallow")) {
+            CompoundTag hallowTag = ItemData.getTag(item).getCompound("hallow");
             var st = Spirits.spiritsByLabel.get(hallowTag.getString("spirit_type"));
             ItemOrEntityType spiritItem = new ItemOrEntityType(Spirits.spiritItems.get(st).get());
             if (influenceMap.containsKey(spiritItem)) {
@@ -554,7 +556,7 @@ public class MobBindingInfluenceUtils {
 
         var implementData = ImplementManager.getImplementData(focus);
         boolean hasChain = !implementData.isEmpty()
-                && ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(implementData.getString("item"))) == Items.CHAIN;
+                && BuiltInRegistries.ITEM.get(ResourceLocation.parse(implementData.getString("item"))) == Items.CHAIN;
         if (hasChain) {
             positiveInfluence = 0;
         }
@@ -593,11 +595,11 @@ public class MobBindingInfluenceUtils {
 
     public static void MakeIdol(EntityType<?> entityType) {
         CompoundTag tag = new CompoundTag();
-        var loc = ForgeRegistries.ENTITY_TYPES.getKey(entityType);
+        var loc = BuiltInRegistries.ENTITY_TYPE.getKey(entityType);
         tag.putString("entity_type_namespace", loc.getNamespace());
         tag.putString("entity_type_path", loc.getPath());
         var stack = new ItemStack(OtherverseItems.IDOL.get());
-        stack.setTag(tag);
+        ItemData.setTag(stack, tag);
         idolCache.put(entityType, stack);
         typesByIdol.put(stack, entityType);
         allIdolTypes.add(entityType);
@@ -615,7 +617,7 @@ public class MobBindingInfluenceUtils {
         serverMobInstancesAnalyzed = true;
         cachedLevel = level;
         var hunterTag = TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("desecrated", "hunters"));
-        for (EntityType<?> et : ForgeRegistries.ENTITY_TYPES) {
+        for (EntityType<?> et : BuiltInRegistries.ENTITY_TYPE) {
             if (et.getCategory() == MobCategory.MISC) continue;
             Entity instance = et.create(level);
             if (instance instanceof Mob mob) {
@@ -625,7 +627,7 @@ public class MobBindingInfluenceUtils {
                 // do NOT tick the temporary mobs. this is how we get giant trees
                 var le = (EntityType<? extends LivingEntity>) et;
                 if (!mobSpirits.containsKey(et)) {
-                    var key = ForgeRegistries.ENTITY_TYPES.getKey(et);
+                    var key = BuiltInRegistries.ENTITY_TYPE.getKey(et);
                     var mobname = key.getPath();
                     var registered = false;
                     if (et.is(hunterTag)) {
@@ -649,12 +651,12 @@ public class MobBindingInfluenceUtils {
                             registerMobSpirit(le, Spirits.NATURE);
                         } else if (modname.equals("netherman")) {
                             registerMobSpirit(le, Spirits.NETHER);
-                        } else if (mob instanceof WaterAnimal || mob.getMobType() == MobType.WATER) {
+                        } else if (mob instanceof WaterAnimal || mob.getType().is(EntityTypeTags.AQUATIC)) {
                             registerMobSpirit(le, Spirits.WATER);
                         } else if (mob instanceof FlyingMob || mob instanceof FlyingAnimal || mob.isNoGravity()
                                 || mob.getNavigation() instanceof FlyingPathNavigation) {
                             registerMobSpirit(le, Spirits.AIR);
-                        } else if (mob.getMobType() == MobType.UNDEAD) {
+                        } else if (mob.getType().is(EntityTypeTags.UNDEAD)) {
                             registerMobSpirit(le, Spirits.DEATH);
                         } else if (mob instanceof Animal && !(mob instanceof TamableAnimal)) {
                             registerMobSpirit(le, Spirits.NATURE);
@@ -662,7 +664,7 @@ public class MobBindingInfluenceUtils {
                     }
                 }
                 try {
-                    if (mob.canBeLeashed(null)) {
+                    if (mob.canBeLeashed()) {
                         leashable.add(et);
                     }
                 } catch (NullPointerException ignored) {

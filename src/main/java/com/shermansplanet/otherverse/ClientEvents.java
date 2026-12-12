@@ -1,5 +1,12 @@
 package com.shermansplanet.otherverse;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.artifacts.WitchHatRenderer;
 import com.shermansplanet.otherverse.binding.BindingRenderer;
@@ -24,24 +31,33 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
-import net.minecraftforge.client.event.RegisterColorHandlersEvent;
-import net.minecraftforge.client.event.RegisterParticleProvidersEvent;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterColorHandlersEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import org.slf4j.Logger;
 import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
 
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientEvents {
     public static HallowTextureManager HALLOW_TEXTURE_MANAGER;
     private static final Logger LOGGER = LogUtils.getLogger();
+
+    @SubscribeEvent
+    public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
+        event.registerItem(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return IdolRenderer.instance;
+            }
+        }, OtherverseItems.IDOL.get());
+    }
 
     @SubscribeEvent
     public static void buildContents(BuildCreativeModeTabContentsEvent event) {
@@ -49,18 +65,18 @@ public class ClientEvents {
             for (var item : OtherverseItems.ITEMS.getEntries()) {
                 if (item.get() instanceof SpiritItem) continue;
                 if (item == OtherverseItems.IDOL || item == OtherverseItems.SELF) continue;
-                event.accept(item);
+                event.accept(item.get());
                 if (item == OtherverseItems.CHALK) {
                     for (var i = 1; i < 16; i++) {
                         var stack = new ItemStack(OtherverseItems.CHALK.get());
-                        stack.getOrCreateTag().putInt("dye_color", i);
+                        ItemData.getOrCreateTag(stack).putInt("dye_color", i);
                         event.accept(stack);
                     }
                 }
             }
         } else if (event.getTabKey() == Otherverse.TAB_SPIRITS.getKey()) {
             for (var item : OtherverseItems.ITEMS.getEntries()) {
-                if (item.get() instanceof SpiritItem) event.accept(item);
+                if (item.get() instanceof SpiritItem) event.accept(item.get());
             }
         } else if (event.getTabKey() == Otherverse.TAB_OTHERS.getKey()) {
             var encounteredTypes = new HashSet<EntityType<?>>();
@@ -69,9 +85,9 @@ public class ClientEvents {
             denyList.add("big_reaching_hand");
             denyList.add("whirlpool");
             denyList.add("baal_whirlpool");
-            for (var et : ForgeRegistries.ENTITY_TYPES.getValues()) {
+            for (var et : BuiltInRegistries.ENTITY_TYPE.stream().toList()) {
                 if (et.getCategory() == MobCategory.MISC) continue;
-                if (denyList.contains(ForgeRegistries.ENTITY_TYPES.getKey(et).getPath())) continue;
+                if (denyList.contains(BuiltInRegistries.ENTITY_TYPE.getKey(et).getPath())) continue;
                 if (encounteredTypes.add(et)) {
                     var item = MobBindingInfluenceUtils.getIdol(et);
                     event.accept(item);
@@ -101,26 +117,26 @@ public class ClientEvents {
     @SubscribeEvent
     public static void registerItemColors(RegisterColorHandlersEvent.Item event) {
         event.register((stack, color) ->
-                        stack.hasTag() ? DyeColor.values()[stack.getTag().getInt("dye_color")].getFireworkColor() : 0xffffff,
+                        ItemData.hasTag(stack) ? DyeColor.values()[ItemData.peekTag(stack).getInt("dye_color")].getFireworkColor() : 0xffffff,
                 OtherverseItems.CHALK.get());
 
         event.register((stack, colorIndex) ->
                 {
                     var key = colorIndex == 0 ? "main_color" : "buckle_color";
-                    return stack.hasTag() && stack.getTag().contains(key) ? DyeColor.values()[stack.getTag().getInt(key)].getFireworkColor() : 1973019;
+                    return ItemData.hasTag(stack) && ItemData.peekTag(stack).contains(key) ? DyeColor.values()[ItemData.peekTag(stack).getInt(key)].getFireworkColor() : 1973019;
                 },
                 OtherverseItems.WITCH_HAT.get());
     }
 
     @SubscribeEvent
+    public static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(Otherverse.DEMESNES_CLAIM_MENU.get(), DemesnesClaimScreen::new);
+        event.register(Otherverse.CHALK_CIRCLE_MENU.get(), ChalkCircleScreen::new);
+        event.register(Otherverse.DEMESNES_MENU.get(), DemesnesScreen::new);
+    }
+
+    @SubscribeEvent
     public static void onFMLClientSetupEvent(final FMLClientSetupEvent event) {
-        event.enqueueWork(
-                () -> {
-                    MenuScreens.register(Otherverse.DEMESNES_CLAIM_MENU.get(), DemesnesClaimScreen::new);
-                    MenuScreens.register(Otherverse.CHALK_CIRCLE_MENU.get(), ChalkCircleScreen::new);
-                    MenuScreens.register(Otherverse.DEMESNES_MENU.get(), DemesnesScreen::new);
-                }
-        );
 
         CuriosRendererRegistry.register(OtherverseItems.WITCH_HAT.get(), WitchHatRenderer::new);
     }

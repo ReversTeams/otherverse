@@ -4,11 +4,10 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.extensions.IForgeItem;
+import net.neoforged.neoforge.common.extensions.IItemExtension;
 import org.jetbrains.annotations.Nullable;
 
-public class RealmWrackedCoalItem extends Item implements IForgeItem {
+public class RealmWrackedCoalItem extends Item implements IItemExtension {
     public RealmWrackedCoalItem(Properties p_41383_) {
         super(p_41383_);
     }
@@ -16,6 +15,6 @@ public class RealmWrackedCoalItem extends Item implements IForgeItem {
     @Override
     public int getBurnTime(ItemStack itemStack, @Nullable RecipeType<?> recipeType)
     {
-        return ForgeHooks.getBurnTime(Items.COAL.getDefaultInstance(), recipeType);
+        return Items.COAL.getDefaultInstance().getBurnTime(recipeType);
     }
 }

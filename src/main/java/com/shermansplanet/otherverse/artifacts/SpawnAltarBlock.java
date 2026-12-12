@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.artifacts;
+import net.minecraft.core.HolderLookup;
 
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.demesnes.DemesnesManager;

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.binding;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.demesnes.DemesnesManager;
 import com.shermansplanet.otherverse.diagrams.DiagramManager;
@@ -38,7 +39,7 @@ public class ContractItem extends Item {
         if (!mob.getPersistentData().getString("last_bound_by").equals(player.getGameProfile().getName())) {
             return InteractionResult.PASS;
         }
-        ContractManager.applyContract(stack.getTag().getCompound("contract"), mob, true);
+        ContractManager.applyContract(ItemData.getTag(stack).getCompound("contract"), mob, true);
         return InteractionResult.SUCCESS;
     }
 
@@ -52,7 +53,7 @@ public class ContractItem extends Item {
             if (demesne == null) return false;
             if (demesne.getPerkLevel(DemesnesManager.DemesnePerk.COLLAR) == 0) return false;
         }
-        mob.getPersistentData().put("unbound_contract", stack.getTag().getCompound("contract"));
+        mob.getPersistentData().put("unbound_contract", ItemData.getTag(stack).getCompound("contract"));
         BindingManager.applyUnboundContract(mob, true);
         return true;
     }

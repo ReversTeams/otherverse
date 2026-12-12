@@ -3,9 +3,9 @@ package com.shermansplanet.otherverse.integrations.jei;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.spirits.SpiritType;
 import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Container;
+import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeSerializer;
@@ -15,7 +15,7 @@ import net.minecraft.world.level.biome.Biome;
 
 import java.util.List;
 
-public class BiomeCodeRecipe implements Recipe<Container> {
+public class BiomeCodeRecipe implements Recipe<RecipeInput> {
 
     private ResourceLocation id;
     public List<SpiritType> spirits;
@@ -27,8 +27,7 @@ public class BiomeCodeRecipe implements Recipe<Container> {
         this.biome = biome;
     }
 
-    @Override
-    public ResourceLocation getId() {
+        public ResourceLocation getId() {
         return id;
     }
 
@@ -45,12 +44,12 @@ public class BiomeCodeRecipe implements Recipe<Container> {
     // IGNORE BELOW
 
     @Override
-    public boolean matches(Container p_44002_, Level p_44003_) {
+    public boolean matches(RecipeInput p_44002_, Level p_44003_) {
         return false;
     }
 
     @Override
-    public ItemStack assemble(Container p_44001_, RegistryAccess p_267165_) {
+    public ItemStack assemble(RecipeInput p_44001_, HolderLookup.Provider p_267165_) {
         return ItemStack.EMPTY;
     }
 
@@ -60,7 +59,7 @@ public class BiomeCodeRecipe implements Recipe<Container> {
     }
 
     @Override
-    public ItemStack getResultItem(RegistryAccess p_267052_) {
+    public ItemStack getResultItem(HolderLookup.Provider p_267052_) {
         return null;
     }
 }

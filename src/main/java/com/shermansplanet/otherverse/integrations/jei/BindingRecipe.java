@@ -6,9 +6,9 @@ import com.shermansplanet.otherverse.spirits.SpiritLabeler.SpiritAmount;
 import java.util.HashMap;
 import java.util.List;
 
-import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.Container;
+import net.minecraft.world.item.crafting.RecipeInput;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
@@ -18,7 +18,7 @@ import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 
-public class BindingRecipe implements Recipe<Container> {
+public class BindingRecipe implements Recipe<RecipeInput> {
 
   private ResourceLocation id;
   public EntityType<? extends LivingEntity> entityType;
@@ -31,8 +31,7 @@ public class BindingRecipe implements Recipe<Container> {
     this.influences = influences;
   }
 
-  @Override
-  public ResourceLocation getId() {
+    public ResourceLocation getId() {
     return id;
   }
 
@@ -49,12 +48,12 @@ public class BindingRecipe implements Recipe<Container> {
   // IGNORE BELOW
 
   @Override
-  public boolean matches(Container p_44002_, Level p_44003_) {
+  public boolean matches(RecipeInput p_44002_, Level p_44003_) {
     return false;
   }
 
   @Override
-  public ItemStack assemble(Container p_44001_, RegistryAccess p_267165_) {
+  public ItemStack assemble(RecipeInput p_44001_, HolderLookup.Provider p_267165_) {
     return null;
   }
 
@@ -64,7 +63,7 @@ public class BindingRecipe implements Recipe<Container> {
   }
 
   @Override
-  public ItemStack getResultItem(RegistryAccess p_267052_) {
+  public ItemStack getResultItem(HolderLookup.Provider p_267052_) {
     return ItemStack.EMPTY;
   }
 }

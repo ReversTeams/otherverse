@@ -1,5 +1,8 @@
 package com.shermansplanet.otherverse.diagrams;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -37,17 +40,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.event.RenderLevelStageEvent.Stage;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.TickEvent.ClientTickEvent;
-import net.minecraftforge.event.TickEvent.Type;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
@@ -58,7 +58,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.GAME, value = Dist.CLIENT)
 public class DiagramSightRenderer {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -74,10 +74,7 @@ public class DiagramSightRenderer {
     }
 
     @SubscribeEvent
-    public static void clientTick(ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END || event.type != Type.CLIENT) {
-            return;
-        }
+    public static void clientTick(ClientTickEvent.Pre event) {
         Entity camera = Minecraft.getInstance().getCameraEntity();
         if (camera == null || Minecraft.getInstance().isPaused()) {
             return;
@@ -310,7 +307,7 @@ public class DiagramSightRenderer {
                 poseStack, bufferSource,
                 darken ? 128 : 255,
                 OverlayTexture.NO_OVERLAY,
-                net.minecraftforge.client.model.data.ModelData.EMPTY, renderType);
+                net.neoforged.neoforge.client.model.data.ModelData.EMPTY, renderType);
         poseStack.popPose();
     }
 

@@ -1,5 +1,9 @@
 package com.shermansplanet.otherverse.artifacts;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.diagrams.ChalkCircle;
@@ -12,14 +16,14 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.living.MobEffectEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class ConnectionBlockManager {
     public static boolean tryMakeBlocker(ServerLevel level, ChalkCircle circle, Diagram diagram) {
         if (!circle.getItem().is(Items.PAPER)) return false;
@@ -38,40 +42,41 @@ public class ConnectionBlockManager {
         if (powerSpent == 0) return false;
         circle.item = new ItemStack(OtherverseItems.CONNECTION_BLOCKER.get(), 1);
         var total = powerSpent;
-        circle.item.getOrCreateTag().putInt("connection_blocker_total", total);
-        circle.item.getOrCreateTag().putInt("connection_blocker_remaining", total);
+        ItemData.getOrCreateTag(circle.item).putInt("connection_blocker_total", total);
+        ItemData.getOrCreateTag(circle.item).putInt("connection_blocker_remaining", total);
         return true;
     }
 
     @SubscribeEvent
-    public static void onTick(LivingEvent.LivingTickEvent event) {
-        var level = event.getEntity().level();
+    public static void onTick(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        var level = ((LivingEntity) event.getEntity()).level();
         if (level.isClientSide()) return;
         if (level.getGameTime() % 20 != 0) return;
-        var blockedSeconds = event.getEntity().getPersistentData().getInt("connection_blocked_seconds");
-        var isHoldingBlocker = event.getEntity().isHolding(OtherverseItems.CONNECTION_BLOCKER.get());
+        var blockedSeconds = ((LivingEntity) event.getEntity()).getPersistentData().getInt("connection_blocked_seconds");
+        var isHoldingBlocker = ((LivingEntity) event.getEntity()).isHolding(OtherverseItems.CONNECTION_BLOCKER.get());
         if (isHoldingBlocker) {
             blockedSeconds++;
         }
         if (blockedSeconds == 0) return;
         if (!isHoldingBlocker) {
-            event.getEntity().addEffect(new MobEffectInstance(OtherversePotions.REBOUND_EFFECT.get(),
+            ((LivingEntity) event.getEntity()).addEffect(new MobEffectInstance(OtherversePotions.REBOUND_EFFECT,
                     blockedSeconds * 20, 0, false, false, true));
             blockedSeconds = 0;
         }
-        event.getEntity().getPersistentData().putInt("connection_blocked_seconds", blockedSeconds);
+        ((LivingEntity) event.getEntity()).getPersistentData().putInt("connection_blocked_seconds", blockedSeconds);
     }
 
     @SubscribeEvent
     public static void onRemove(MobEffectEvent.Remove event) {
-        if (event.getEffect() == OtherversePotions.REBOUND_EFFECT.get()) {
+        if (event.getEffect() == OtherversePotions.REBOUND_EFFECT) {
             event.setCanceled(true);
         }
     }
 
     public static boolean isBlocked(LivingEntity beholder, LivingEntity target) {
         if (target == null) return false;
-        if (target.hasEffect(OtherversePotions.REBOUND_EFFECT.get())) return false;
+        if (target.hasEffect(OtherversePotions.REBOUND_EFFECT)) return false;
         var blocker = target.getMainHandItem();
         var hand = InteractionHand.MAIN_HAND;
         if (!blocker.is(OtherverseItems.CONNECTION_BLOCKER.get())) {
@@ -79,16 +84,16 @@ public class ConnectionBlockManager {
             hand = InteractionHand.OFF_HAND;
         }
         if (!blocker.is(OtherverseItems.CONNECTION_BLOCKER.get())) return false;
-        if (!blocker.hasTag() || !blocker.getTag().contains("connection_blocker_total")) return false;
+        if (!ItemData.hasTag(blocker) || !ItemData.getTag(blocker).contains("connection_blocker_total")) return false;
         var time = target.level().getGameTime();
-        var shouldDrain = !blocker.getTag().contains("last_blocked_time") || (time - blocker.getTag().getLong("last_blocked_time") >= 20);
+        var shouldDrain = !ItemData.getTag(blocker).contains("last_blocked_time") || (time - ItemData.getTag(blocker).getLong("last_blocked_time") >= 20);
         if (!shouldDrain) return true;
-        blocker.getTag().putLong("last_blocked_time", time);
-        var remaining = blocker.getTag().getInt("connection_blocker_remaining") - 1;
+        ItemData.getTag(blocker).putLong("last_blocked_time", time);
+        var remaining = ItemData.getTag(blocker).getInt("connection_blocker_remaining") - 1;
         if (remaining == 0) {
             target.setItemInHand(hand, ItemStack.EMPTY);
         } else {
-            blocker.getTag().putInt("connection_blocker_remaining", remaining);
+            ItemData.getTag(blocker).putInt("connection_blocker_remaining", remaining);
         }
         return true;
     }

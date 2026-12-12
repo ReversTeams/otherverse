@@ -1,7 +1,7 @@
 {
     "name": "Mooshroom",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'mooshroom'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'mooshroom'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

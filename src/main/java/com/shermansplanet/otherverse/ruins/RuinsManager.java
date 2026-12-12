@@ -1,5 +1,12 @@
 package com.shermansplanet.otherverse.ruins;
+import net.minecraft.world.level.portal.DimensionTransition;
+import com.shermansplanet.otherverse.Enchants;
+import net.minecraft.core.component.DataComponents;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -47,33 +54,30 @@ import net.minecraft.world.level.block.SculkSpreader;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.ITeleporter;
-import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityMobGriefingEvent;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.level.ExplosionEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import com.shermansplanet.otherverse.net.PacketContext;
+import com.shermansplanet.otherverse.net.Target;
 import org.slf4j.Logger;
 
 import java.util.*;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class RuinsManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static final float LIGHTNING_MAX_DIST = 20;
@@ -141,7 +145,7 @@ public class RuinsManager {
     @SubscribeEvent
     public static void guestPickup(EntityMobGriefingEvent event) {
         if (event.getEntity() instanceof Guest g) {
-            event.setResult(Event.Result.DENY);
+            event.setCanGrief(false);
         }
     }
 
@@ -158,14 +162,13 @@ public class RuinsManager {
     };
 
     @SubscribeEvent
-    public static void playerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        if (!event.player.level().dimension().location().getPath().equals("ruins")) {
+    public static void playerTick(PlayerTickEvent.Post event) {
+        if (!event.getEntity().level().dimension().location().getPath().equals("ruins")) {
             skyMultiplier = 1;
             return;
         }
-        if (!(event.player instanceof ServerPlayer player)) {
-            event.player.level().getBiome(event.player.blockPosition()).unwrapKey().ifPresent(biome -> {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            event.getEntity().level().getBiome(event.getEntity().blockPosition()).unwrapKey().ifPresent(biome -> {
                 var path = biome.location().getPath();
                 if (path.equals("ruins_ecstasy")) {
                     skyMultiplierRaw = 1.25f;
@@ -174,11 +177,11 @@ public class RuinsManager {
                 }
             });
             skyMultiplier = skyMultiplierRaw * 0.2f + skyMultiplier * 0.8f;
-            event.player.level().setRainLevel(1);
+            event.getEntity().level().setRainLevel(1);
             return;
         }
-        var hadEffect = hasRuinsEffect.contains(event.player);
-        var hasEffect = event.player.hasEffect(OtherversePotions.RUINS_BOUND.get());
+        var hadEffect = hasRuinsEffect.contains(event.getEntity());
+        var hasEffect = event.getEntity().hasEffect(OtherversePotions.RUINS_BOUND);
         if (hadEffect && !hasEffect) {
             hasRuinsEffect.remove(player);
             returnFromRuins(player);
@@ -191,7 +194,7 @@ public class RuinsManager {
             var path = biome.location().getPath();
             if (!path.equals("ruins_shock")) {
                 if (level.getGameTime() % 10 == 0) {
-                    OtherversePacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+                    OtherversePacketHandler.INSTANCE.send(Target.player(player),
                             new ShockLightningMessage(LIGHTNING_MAX_DIST / 2));
                     lightningPositions.remove(player);
                 }
@@ -264,15 +267,15 @@ public class RuinsManager {
                     }
 
                     if (level.getGameTime() % 10 == 0) {
-                        OtherversePacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> player),
+                        OtherversePacketHandler.INSTANCE.send(Target.player(player),
                                 new ShockLightningMessage(lightningDistance));
                     }
                 }
                 case "ruins_misery" -> {
-                    if (player.hasEffect(OtherversePotions.HEAVINESS_EFFECT.get())) return;
+                    if (player.hasEffect(OtherversePotions.HEAVINESS_EFFECT)) return;
                     if (!level.isWaterAt(player.blockPosition())) return;
                     if (isImmune(player, "otherverse:ruins_misery")) return;
-                    player.addEffect(new MobEffectInstance(OtherversePotions.HEAVINESS_EFFECT.get(), 100));
+                    player.addEffect(new MobEffectInstance(OtherversePotions.HEAVINESS_EFFECT, 100));
                 }
                 case "ruins_disgust" -> {
                     if (player.hasEffect(MobEffects.CONFUSION)) return;
@@ -281,7 +284,7 @@ public class RuinsManager {
                     player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 500));
                 }
                 case "ruins_anger" -> {
-                    if (!player.onGround() || EnchantmentHelper.hasFrostWalker(player)) return;
+                    if (!player.onGround() || Enchants.level(player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.FEET), net.minecraft.world.item.enchantment.Enchantments.FROST_WALKER) > 0) return;
                     if (isImmune(player, "otherverse:ruins_anger")) return;
                     var sandTicks = ticksOnSand.getOrDefault(player, 0);
                     if (!burnBlocks.contains(level.getBlockState(player.blockPosition().below()).getBlock())) {
@@ -383,7 +386,7 @@ public class RuinsManager {
     }
 
     @SubscribeEvent
-    public static void setClaim(LivingDamageEvent event) {
+    public static void setClaim(LivingIncomingDamageEvent event) {
         if (!(event.getSource().getDirectEntity() instanceof ClaimArrow)) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer sp)) return;
         if (!(event.getEntity() instanceof Mob target)) return;
@@ -394,31 +397,25 @@ public class RuinsManager {
         var offhandItem = sp.getOffhandItem();
         if (offhandItem.getItem() instanceof SpindleItem || offhandItem.getItem() == OtherverseItems.SPINDLE_BLOODY.get()) {
             var newstack = new ItemStack(OtherverseItems.SPINDLE_BLOODY.get(), offhandItem.getCount());
-            newstack.getOrCreateTag().putString("sympathy_target", SympathyManager.getKeyFor(target));
-            newstack.getOrCreateTag().putString("sympathy_label", target.getType().getDescriptionId());
+            ItemData.getOrCreateTag(newstack).putString("sympathy_target", SympathyManager.getKeyFor(target));
+            ItemData.getOrCreateTag(newstack).putString("sympathy_label", target.getType().getDescriptionId());
             sp.setItemSlot(EquipmentSlot.OFFHAND, newstack);
             offhandItem = newstack;
         }
         if (offhandItem.getItem() != OtherverseItems.SPINDLE_BLOODY.get()) return;
-        var tag = offhandItem.getOrCreateTag();
+        var tag = ItemData.getOrCreateTag(offhandItem);
         if (!tag.getString("sympathy_target").equals(SympathyManager.getKeyFor(target)))
             return;
         if (claimAmount < 3) return;
-        if (!tag.contains("Enchantments", 9)) {
-            tag.put("Enchantments", new ListTag());
-            ListTag listtag = tag.getList("Enchantments", 10);
-            CompoundTag fakeEnchantment = new CompoundTag();
-            fakeEnchantment.putString("id", "Claim");
-            fakeEnchantment.putInt("lvl", 1);
-            listtag.add(fakeEnchantment);
-        }
+        // 1.20 used a fake "Claim" enchantment for the glint; 1.21 has a component for that
+        offhandItem.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         tag.putBoolean("can_summon", true);
         if (claimAmount < 9) return;
         tag.putBoolean("can_bind_remotely", true);
     }
 
     @SubscribeEvent
-    public static void onDamage(LivingDamageEvent event) {
+    public static void onDamage(LivingIncomingDamageEvent event) {
         var e = event.getSource().getEntity();
         if (e instanceof Guest || e instanceof Fury || e instanceof Banshee) {
             SelfManager.changeSelf(event.getEntity(), -(int) (event.getAmount() * SelfManager.getSelfCoeff(event.getEntity())));
@@ -438,7 +435,7 @@ public class RuinsManager {
 
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
-        if (!(event.getItemStack().getItem() instanceof ArmorItem armor) || armor.getMaterial() != OtherverseItems.OtherverseArmorMaterials.RUINS)
+        if (!(event.getItemStack().getItem() instanceof ArmorItem armor) || armor.getMaterial().value() != OtherverseItems.RUINS_MATERIAL.get())
             return;
         event.getToolTip().add(1, Component.translatable("otherverse.tooltip.ruins_armor").withStyle(Style.EMPTY.withItalic(true).withColor(0x707070)));
     }
@@ -455,8 +452,8 @@ public class RuinsManager {
     }
 
     @SubscribeEvent
-    public static void onExplode(ExplosionEvent event) {
-        var center = event.getExplosion().getPosition();
+    public static void onExplode(ExplosionEvent.Start event) { // 1.21: abstract ExplosionEvent cannot be subscribed
+        var center = event.getExplosion().center();
         var extent = new Vec3(64, 64, 64);
         var bounds = new AABB(center.subtract(extent), center.add(extent));
         for (var banshee : event.getLevel().getEntitiesOfClass(Banshee.class, bounds)) {
@@ -466,7 +463,7 @@ public class RuinsManager {
 
     @SubscribeEvent
     public static void onEat(LivingEntityUseItemEvent.Start event) {
-        if (event.getEntity() instanceof ServerPlayer player && event.getItem().isEdible()) {
+        if (event.getEntity() instanceof ServerPlayer player && event.getItem().has(DataComponents.FOOD)) {
             if (!player.level().getBiome(player.blockPosition()).unwrapKey().get().location().getPath().equals("ruins_trust"))
                 return;
             if (player.level().getGameTime() - lastGuestFed > 20 * 60) {
@@ -540,8 +537,8 @@ public class RuinsManager {
                 if (xpCost <= 0) return;
                 player.giveExperiencePoints(-xpCost);
                 var seconds = xpCost * 6;
-                var effect = new MobEffectInstance(OtherversePotions.RUINS_BOUND.get(), seconds * 20, 0, false, false, true);
-                effect.setCurativeItems(List.of(OtherverseItems.ESCAPE_ROPE.get().getDefaultInstance()));
+                var effect = new MobEffectInstance(OtherversePotions.RUINS_BOUND, seconds * 20, 0, false, false, true);
+                effect.getCures().clear(); // was setCurativeItems(escape rope): i.e. milk does not cure it
                 player.addEffect(effect);
             }
             event.setCanceled(true);
@@ -596,18 +593,18 @@ public class RuinsManager {
         var key = DiagramManager.getDimensionHash(player.serverLevel());
         player.getPersistentData().putInt("dimension_before_ruins", key);
         ServerLevel level = player.getServer().getLevel(ModDimensions.RUINS_KEY);
-        player.changeDimension(level, new NoReturnTeleporter());
+        player.changeDimension(NoReturnTeleporter.transition(player, level));
         Otherverse.ADVANCEMENTS.trigger(player, "ruins");
     }
 
     public static void returnFromRuins(ServerPlayer player) {
-        player.removeEffect(OtherversePotions.RUINS_BOUND.get());
+        player.removeEffect(OtherversePotions.RUINS_BOUND);
         var dest = DiagramManager.levelFromHash(player.serverLevel(), player.getPersistentData().getInt("dimension_before_ruins"));
         if (dest == null) dest = player.server.overworld();
-        player.changeDimension(dest, new NoReturnTeleporter());
+        player.changeDimension(NoReturnTeleporter.transition(player, dest));
     }
 
-    public static void handleShockUpdate(ShockLightningMessage message, Supplier<NetworkEvent.Context> ctx) {
+    public static void handleShockUpdate(ShockLightningMessage message, Supplier<PacketContext> ctx) {
         skyMultiplierRaw = message.distance / LIGHTNING_MAX_DIST;
     }
 
@@ -636,7 +633,7 @@ public class RuinsManager {
     public static boolean tryEnchantArmor(ServerLevel level, ChalkCircle circle, Diagram diagram) {
         if (circle.isEmpty() || circle.getProcess() != null) return false;
         var stack = circle.getItem();
-        if (!(stack.getItem() instanceof ArmorItem armor) || armor.getMaterial() != OtherverseItems.OtherverseArmorMaterials.RUINS)
+        if (!(stack.getItem() instanceof ArmorItem armor) || armor.getMaterial().value() != OtherverseItems.RUINS_MATERIAL.get())
             return false;
         if (!level.getBiome(circle.getPos()).unwrapKey().get().location().getPath().equals("ruins_chaos")) return false;
         var spiritsToDrain = 99;
@@ -723,7 +720,7 @@ public class RuinsManager {
             }
             abandon();
             var stack = sink.getItem();
-            if (!(stack.getItem() instanceof ArmorItem armor) || armor.getMaterial() != OtherverseItems.OtherverseArmorMaterials.RUINS) {
+            if (!(stack.getItem() instanceof ArmorItem armor) || armor.getMaterial().value() != OtherverseItems.RUINS_MATERIAL.get()) {
                 abandon();
                 return;
             }
@@ -743,8 +740,8 @@ public class RuinsManager {
                 item.shrink(self.getValue());
                 if (item.isEmpty()) self.getKey().drainItem();
             }
-            stack.enchant(Enchantments.ALL_DAMAGE_PROTECTION, 5);
-            stack.enchant(Enchantments.MENDING, 1);
+            stack.enchant(Enchants.get(level.registryAccess(), Enchantments.PROTECTION), 5);
+            stack.enchant(Enchants.get(level.registryAccess(), Enchantments.MENDING), 1);
             ((ChalkCircle) sink).markUpdated();
             for (var i = 0; i < 8; i++) {
                 level.sendParticles(ParticleTypes.SCULK_SOUL,
@@ -756,9 +753,14 @@ public class RuinsManager {
         }
     }
 
-    public static class NoReturnTeleporter implements ITeleporter {
-        @Override
-        public PortalInfo getPortalInfo(Entity entity, ServerLevel destWorld, Function<ServerLevel, PortalInfo> defaultPortalInfo) {
+    /** Was an ITeleporter; 1.21 teleports take a precomputed DimensionTransition. */
+    public static class NoReturnTeleporter {
+        public static DimensionTransition transition(Entity entity, ServerLevel destWorld) {
+            return new DimensionTransition(destWorld, findArrival(entity, destWorld), Vec3.ZERO,
+                    entity.getYRot(), entity.getXRot(), DimensionTransition.DO_NOTHING);
+        }
+
+        private static Vec3 findArrival(Entity entity, ServerLevel destWorld) {
             var pos = entity.position();
             var coeff = entity.level().dimensionType().coordinateScale() / destWorld.dimensionType().coordinateScale();
             var x = (int) (pos.x * coeff);
@@ -778,19 +780,15 @@ public class RuinsManager {
                         continue;
                     }
                     if (airBlocks >= 2 && !blockState.isAir()) {
-                        return new PortalInfo(new Vec3(x + 0.5f, y + 1, z + 0.5f), Vec3.ZERO, entity.getYRot(), entity.getXRot());
+                        return new Vec3(x + 0.5f, y + 1, z + 0.5f);
                     }
                     if (blockState.isAir()) airBlocks++;
                 }
                 x += dx;
                 z += dz;
             }
-            return new PortalInfo(new Vec3(x + 0.5f, destWorld.getMaxBuildHeight() + 1, z + 0.5f), Vec3.ZERO, entity.getYRot(), entity.getXRot());
+            return new Vec3(x + 0.5f, destWorld.getMaxBuildHeight() + 1, z + 0.5f);
         }
 
-        @Override
-        public Entity placeEntity(Entity entity, ServerLevel currentWorld, ServerLevel destWorld, float yaw, Function<Boolean, Entity> repositionEntity) {
-            return repositionEntity.apply(false);
-        }
     }
 }

@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.diagrams;
+import net.minecraft.world.entity.LivingEntity;
+import com.shermansplanet.otherverse.OtherverseAttachments;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.MacabreCompat;
@@ -15,7 +17,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.DyeableLeatherItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -29,7 +30,7 @@ import org.slf4j.Logger;
 
 import javax.annotation.Nullable;
 
-public class ChalkItem extends Item implements DyeableLeatherItem {
+public class ChalkItem extends Item {
 
     public ChalkItem(Properties p_41383_) {
         super(p_41383_);
@@ -105,7 +106,7 @@ public class ChalkItem extends Item implements DyeableLeatherItem {
         }
         if (player instanceof ServerPlayer sp) {
             Otherverse.ADVANCEMENTS.trigger(sp, "diagram");
-            sp.getCapability(ImplementManager.PRACTICE_HANDLER).ifPresent(practice ->
+            OtherverseAttachments.practice(sp).ifPresent(practice ->
             {
                 if (practice.getQuestStage() == MacabreCompat.QuestStage.UNAWAKENED)
                     practice.setQuestStage(MacabreCompat.QuestStage.AWAKENED, sp);
@@ -114,9 +115,7 @@ public class ChalkItem extends Item implements DyeableLeatherItem {
 
         if (player != null && !player.getAbilities().instabuild) {
             if (!level.isClientSide) {
-                ctx.getItemInHand().hurtAndBreak(1, player, (p_150845_) -> {
-                    p_150845_.broadcastBreakEvent(useCtx.getHand());
-                });
+                ctx.getItemInHand().hurtAndBreak(1, player, LivingEntity.getSlotForHand(useCtx.getHand()));
             }
         }
 

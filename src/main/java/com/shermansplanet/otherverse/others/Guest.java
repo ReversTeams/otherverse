@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.others;
+import net.minecraft.core.component.DataComponents;
 
 import com.shermansplanet.otherverse.ruins.RuinsManager;
 import net.minecraft.commands.arguments.EntityAnchorArgument;
@@ -78,7 +79,7 @@ public class Guest extends EnderMan {
 
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         var item = player.getItemInHand(hand);
-        if (!item.isEdible()) return InteractionResult.PASS;
+        if (!item.has(DataComponents.FOOD)) return InteractionResult.PASS;
         setItemInHand(InteractionHand.MAIN_HAND, item.split(1));
         if (item.getCount() == 0) player.getInventory().removeItem(item);
         eatCountdown = 20;

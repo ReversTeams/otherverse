@@ -23,7 +23,7 @@ public class IdolUnbakedModel implements UnbakedModel {
     }
 
     @Override
-    public @Nullable BakedModel bake(ModelBaker p_250133_, Function<Material, TextureAtlasSprite> p_119535_, ModelState p_119536_, ResourceLocation p_119537_) {
+    public @Nullable BakedModel bake(ModelBaker p_250133_, Function<Material, TextureAtlasSprite> p_119535_, ModelState p_119536_) {
         return new IdolBakedModel();
     }
 }

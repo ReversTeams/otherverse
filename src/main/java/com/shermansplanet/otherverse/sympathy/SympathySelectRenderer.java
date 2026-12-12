@@ -1,5 +1,7 @@
 package com.shermansplanet.otherverse.sympathy;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.SightManager;
@@ -17,18 +19,18 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import com.shermansplanet.otherverse.net.PacketContext;
 
 import java.util.HashMap;
 import java.util.function.Supplier;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class SympathySelectRenderer {
 
     public static Vec3 renderPosition;
@@ -122,7 +124,7 @@ public class SympathySelectRenderer {
         pose.scale(size.getX() + 0.1f, size.getY() + 0.1f, size.getZ() + 0.1f);
     }
 
-    public static void updateRange(SympathyRangeUpdateMessage msg, Supplier<NetworkEvent.Context> ctx) {
+    public static void updateRange(SympathyRangeUpdateMessage msg, Supplier<PacketContext> ctx) {
         colorSizes.put(msg.color(), msg.visible() ? new Vec3i(msg.dx(), msg.dy(), msg.dz()) : defaultSize);
         colorBounds.put(msg.color(), msg.visible() ? msg.withinBounds() : null);
     }

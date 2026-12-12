@@ -13,19 +13,20 @@ public class ConnectionReboundEffect extends MobEffect {
     }
 
     @Override
-    public void applyEffectTick(LivingEntity entity, int p_19468_) {
-        if(entity instanceof Player p && p.isCreative()) return;
+    public boolean applyEffectTick(LivingEntity entity, int p_19468_) {
+        if(entity instanceof Player p && p.isCreative()) return true;
         var level = entity.level();
-        if(level.isClientSide() || level.getGameTime() % 20 != 10) return;
+        if(level.isClientSide() || level.getGameTime() % 20 != 10) return true;
         for(var other : level.getEntities(entity, entity.getBoundingBox().inflate(32))){
             if(!(other instanceof Mob mob)) continue;
             if(entity instanceof Player p && BindingManager.isAlliedWith(mob, p.getGameProfile().getName())) continue;
             BindingManager.forceAttack(mob, entity);
         }
+        return true;
     }
 
     @Override
-    public boolean isDurationEffectTick(int p_19455_, int p_19456_) {
+    public boolean shouldApplyEffectTickThisTick(int p_19455_, int p_19456_) {
         return true;
     }
 }

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.spirits;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.diagrams.ChalkCircle;
@@ -27,7 +28,7 @@ public class TransfusionProcess extends DiagramProcess {
             return;
         }
 
-        var tag = source.getItem().getTag();
+        var tag = ItemData.getTag(source.getItem());
         if (tag == null) {
             LOGGER.debug("abandoning - null tag");
             abandon();

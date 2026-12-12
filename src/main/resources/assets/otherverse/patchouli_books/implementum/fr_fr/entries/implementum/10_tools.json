@@ -6,9 +6,7 @@
     "pages": [
         {
             "type": "patchouli:spotlight",
-            "item": {
-                "tag": "forge:tools"
-            },
+            "item": "tag:c:tools",
             "title": "Outils",
             "text": "Les outils (y compris les armes et les boucliers) sont un choix d'Instrument populaire. Ils conserveront pour toujours les enchantements qu'ils avaient au moment du rituel, mais perdront tout enchantement supplémentaire en se brisant."
         },

@@ -1,4 +1,7 @@
 package com.shermansplanet.otherverse;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -17,7 +20,6 @@ import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
@@ -26,6 +28,9 @@ import java.util.Map;
 public class PracticeJsonManager extends SimpleJsonResourceReloadListener {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final Gson GSON = (new GsonBuilder()).setPrettyPrinting().disableHtmlEscaping().create();
+
+    /** Set from AddReloadListenerEvent: enchantments are a dynamic registry in 1.21. */
+    public net.minecraft.core.HolderLookup.Provider registryAccess;
 
     public PracticeJsonManager() {
         super(GSON, "practice");
@@ -64,14 +69,14 @@ public class PracticeJsonManager extends SimpleJsonResourceReloadListener {
                 }
             } else if (practice.has("other")) {
                 var other_name = ResourceLocation.parse(practice.get("other").getAsString());
-                if(!ForgeRegistries.ENTITY_TYPES.containsKey(other_name)) continue;
-                EntityType<? extends LivingEntity> other = (EntityType<? extends LivingEntity>) ForgeRegistries.ENTITY_TYPES.getValue(other_name);
+                if(!BuiltInRegistries.ENTITY_TYPE.containsKey(other_name)) continue;
+                EntityType<? extends LivingEntity> other = (EntityType<? extends LivingEntity>) BuiltInRegistries.ENTITY_TYPE.get(other_name);
                 MobTransfusions.processOther(other, practice);
                 MobBindingInfluenceUtils.processOther(other, practice);
                 if(other_name.getNamespace().equals("macabre")){
                     other_name = ResourceLocation.fromNamespaceAndPath(other_name.getNamespace(), other_name.getPath() + "_night");
-                    if(!ForgeRegistries.ENTITY_TYPES.containsKey(other_name)) continue;
-                    other = (EntityType<? extends LivingEntity>) ForgeRegistries.ENTITY_TYPES.getValue(other_name);
+                    if(!BuiltInRegistries.ENTITY_TYPE.containsKey(other_name)) continue;
+                    other = (EntityType<? extends LivingEntity>) BuiltInRegistries.ENTITY_TYPE.get(other_name);
                     MobTransfusions.processOther(other, practice);
                     MobBindingInfluenceUtils.processOther(other, practice);
                 }
@@ -86,16 +91,19 @@ public class PracticeJsonManager extends SimpleJsonResourceReloadListener {
     private void loadMobEnchants(JsonObject enchantments) {
         for (var enchantment : enchantments.entrySet()) {
             var loc = ResourceLocation.parse(enchantment.getKey());
-            if(!ForgeRegistries.ENCHANTMENTS.containsKey(loc)) continue;
-            var enchantmentId = ForgeRegistries.ENCHANTMENTS.getValue(loc);
+            if (registryAccess == null) continue;
+            var enchantmentHolder = registryAccess.lookup(Registries.ENCHANTMENT)
+                    .flatMap(l -> l.get(ResourceKey.create(Registries.ENCHANTMENT, loc)));
+            if (enchantmentHolder.isEmpty()) continue;
+            var enchantmentId = enchantmentHolder.get();
             var enchantmentData = enchantment.getValue().getAsJsonObject();
             var levels = enchantmentData.get("health").getAsJsonArray();
             var required = new HashSet<EntityType<?>>();
             if (enchantmentData.has("required")) {
                 for (var mobId : enchantmentData.get("required").getAsJsonArray()) {
                     var mobVal = ResourceLocation.parse(mobId.getAsString());
-                    if(!ForgeRegistries.ENTITY_TYPES.containsKey(mobVal)) continue;
-                    EntityType<?> mob = ForgeRegistries.ENTITY_TYPES.getValue(mobVal);
+                    if(!BuiltInRegistries.ENTITY_TYPE.containsKey(mobVal)) continue;
+                    EntityType<?> mob = BuiltInRegistries.ENTITY_TYPE.get(mobVal);
                     required.add(mob);
                 }
             }
@@ -125,8 +133,11 @@ public class PracticeJsonManager extends SimpleJsonResourceReloadListener {
     private void loadSpiritEnchants(JsonObject enchantments) {
         for (var enchantment : enchantments.entrySet()) {
             var loc = ResourceLocation.parse(enchantment.getKey());
-            if(!ForgeRegistries.ENCHANTMENTS.containsKey(loc)) continue;
-            var enchantmentId = ForgeRegistries.ENCHANTMENTS.getValue(loc);
+            if (registryAccess == null) continue;
+            var enchantmentHolder = registryAccess.lookup(Registries.ENCHANTMENT)
+                    .flatMap(l -> l.get(ResourceKey.create(Registries.ENCHANTMENT, loc)));
+            if (enchantmentHolder.isEmpty()) continue;
+            var enchantmentId = enchantmentHolder.get();
             var enchantmentData = enchantment.getValue().getAsJsonObject();
             var levels = enchantmentData.get("price").getAsJsonArray();
             var spiritType = Spirits.spiritsByLabel.get(enchantmentData.get("spirit").getAsString());

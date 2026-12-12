@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "otherverse:cinnabar"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "otherverse:cinnabar_block"
+  }
+}

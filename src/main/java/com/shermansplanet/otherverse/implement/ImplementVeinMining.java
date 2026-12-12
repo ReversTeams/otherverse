@@ -1,5 +1,8 @@
 package com.shermansplanet.otherverse.implement;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.demesnes.DemesnesManager;
@@ -15,13 +18,13 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class ImplementVeinMining {
     private static boolean currentlyVeinMining = false;
 
@@ -67,7 +70,7 @@ public class ImplementVeinMining {
     }
 
     public static MiningMode getMode(ItemStack stack) {
-        return MiningMode.values()[stack.getTag().getInt("implement_mode")];
+        return MiningMode.values()[ItemData.getTag(stack).getInt("implement_mode")];
     }
 
     private static int getBlockBreakAmount(ItemStack item, ServerPlayer sp) {

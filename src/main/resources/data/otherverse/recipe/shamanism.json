@@ -1,0 +1,32 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " a ",
+    "fbw",
+    " e "
+  ],
+  "key": {
+    "b": {
+      "item": "minecraft:book"
+    },
+    "e": {
+      "item": "minecraft:dirt"
+    },
+    "a": {
+      "item": "minecraft:feather"
+    },
+    "f": {
+      "item": "minecraft:flint_and_steel"
+    },
+    "w": {
+      "item": "minecraft:water_bucket"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "patchouli:guide_book",
+    "components": {
+      "patchouli:book": "otherverse:shamanism"
+    }
+  }
+}

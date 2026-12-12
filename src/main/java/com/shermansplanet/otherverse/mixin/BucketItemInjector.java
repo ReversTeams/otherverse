@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.mixin;
+import com.shermansplanet.otherverse.ItemData;
 
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BucketItem;
@@ -18,8 +19,8 @@ public abstract class BucketItemInjector extends Item implements DispensibleCont
 
     @Inject(method = "getEmptySuccessItem", at = @At("HEAD"), cancellable = true)
     private static void onGetEmptySuccessItem(ItemStack stack, Player player, CallbackInfoReturnable<ItemStack> ci) {
-        if (!stack.hasTag()) return;
-        var tag = stack.getTag();
+        if (!ItemData.hasTag(stack)) return;
+        var tag = ItemData.getTag(stack);
         if (tag.contains("implement_max_uses")) {
             var newAmount = tag.getInt("implement_remaining_uses");
             if (!player.getAbilities().instabuild) {

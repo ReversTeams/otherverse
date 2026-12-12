@@ -1,5 +1,17 @@
 package com.shermansplanet.otherverse.implement;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.entity.EquipmentSlotGroup;
+import net.minecraft.core.Holder;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraft.world.entity.LivingEntity;
+import com.shermansplanet.otherverse.OtherverseAttachments;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.google.common.base.Suppliers;
 import com.google.common.collect.ImmutableMultimap;
 import com.google.common.collect.Multimap;
@@ -9,7 +21,6 @@ import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.OtherverseConfig;
 import com.shermansplanet.otherverse.OtherversePacketHandler;
 import com.shermansplanet.otherverse.capabilities.IPracticeCapability;
-import com.shermansplanet.otherverse.capabilities.PracticeCapabilityAttacher;
 import com.shermansplanet.otherverse.demesnes.DemesnesManager;
 import com.shermansplanet.otherverse.diagrams.ChalkCircle;
 import com.shermansplanet.otherverse.diagrams.DiagramManager;
@@ -30,6 +41,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.SpawnUtil;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -48,25 +60,19 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeMod;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.CapabilityManager;
-import net.minecraftforge.common.capabilities.CapabilityToken;
-import net.minecraftforge.event.AttachCapabilitiesEvent;
-import net.minecraftforge.event.ItemAttributeModifierEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.item.ItemTossEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEntityUseItemEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.player.*;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.NeoForgeMod;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.player.*;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
@@ -75,10 +81,8 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class ImplementManager {
-    public static final Capability<IPracticeCapability> PRACTICE_HANDLER = CapabilityManager.get(new CapabilityToken<>() {
-    });
     public static final int BUCKET_CAPACITY = 333;
     public static final int REFILL_AMOUNT = 33;
     public static final float BUCKET_BONUS = 4f / 3f;
@@ -89,7 +93,7 @@ public class ImplementManager {
 
     public static final int IMPLEMENT_UI_COLOR = 0xaa2200;
 
-    private static AttributeModifier implementModifier = new AttributeModifier("implement_bonus", 1f / 3f, AttributeModifier.Operation.MULTIPLY_TOTAL);
+    private static AttributeModifier implementModifier = new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "implement_bonus"), 1f / 3f, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
     private static HashSet<String> allowedImplements = new HashSet<>();
 
     static {
@@ -177,11 +181,11 @@ public class ImplementManager {
     }
 
     public static final AttributeModifier singleRangeAttributeModifier =
-            new AttributeModifier(UUID.fromString("2c10e499-6f4d-4ac0-a594-c0845f4f864c"), "Range modifier", 3,
-                    AttributeModifier.Operation.ADDITION);
+            new AttributeModifier(ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "implement_range"), 3,
+                    AttributeModifier.Operation.ADD_VALUE);
 
-    private static final Supplier<Multimap<Attribute, AttributeModifier>> rangeModifier = Suppliers.memoize(() ->
-            ImmutableMultimap.of(ForgeMod.BLOCK_REACH.get(), singleRangeAttributeModifier));
+    private static final Supplier<Multimap<Holder<Attribute>, AttributeModifier>> rangeModifier = Suppliers.memoize(() ->
+            ImmutableMultimap.of(Attributes.BLOCK_INTERACTION_RANGE, singleRangeAttributeModifier));
 
     @SubscribeEvent
     public static void milkCow(PlayerInteractEvent.EntityInteractSpecific event) {
@@ -190,7 +194,7 @@ public class ImplementManager {
         if (!isImplement(stack)) return;
         event.getTarget().hurt(event.getLevel().damageSources().magic(), 1);
         var hallowSpiritType = HallowHelper.getSpiritType(stack);
-        var itemTag = stack.getOrCreateTag();
+        var itemTag = ItemData.getOrCreateTag(stack);
         var spiritsFromCow = 3;
         if (hallowSpiritType == null) {
             var hallowTag = new CompoundTag();
@@ -207,21 +211,25 @@ public class ImplementManager {
         event.setCancellationResult(InteractionResult.CONSUME);
     }
 
+    // FillBucketEvent no longer exists in NeoForge 1.21: intercept the right-click instead.
     @SubscribeEvent
-    public static void fillBucket(FillBucketEvent event) {
-        var stack = event.getEmptyBucket().copy();
+    public static void fillBucket(PlayerInteractEvent.RightClickItem event) {
+        var stack = event.getItemStack();
         if (!stack.is(Items.BUCKET) || !isImplement(stack)) return;
         SpiritType targetSpiritType = null;
         var newSpirits = 0;
 
         var p_40703_ = event.getLevel();
         var p_40704_ = event.getEntity();
-        if (event.getTarget().getType() == HitResult.Type.MISS) {
+        var eye = p_40704_.getEyePosition();
+        var reach = eye.add(p_40704_.getViewVector(1.0F).scale(p_40704_.blockInteractionRange()));
+        HitResult target = p_40703_.clip(new ClipContext(eye, reach, ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, p_40704_));
+        if (target.getType() == HitResult.Type.MISS) {
             return;
-        } else if (event.getTarget().getType() != HitResult.Type.BLOCK) {
+        } else if (target.getType() != HitResult.Type.BLOCK) {
             return;
         } else {
-            var blockhitresult = (BlockHitResult) event.getTarget();
+            var blockhitresult = (BlockHitResult) target;
             BlockPos blockpos = blockhitresult.getBlockPos();
             Direction direction = blockhitresult.getDirection();
             BlockPos blockpos1 = blockpos.relative(direction);
@@ -229,7 +237,7 @@ public class ImplementManager {
                 BlockState blockstate1 = p_40703_.getBlockState(blockpos);
                 if (blockstate1.getBlock() instanceof BucketPickup) {
                     BucketPickup bucketpickup = (BucketPickup) blockstate1.getBlock();
-                    ItemStack itemstack1 = bucketpickup.pickupBlock(p_40703_, blockpos, blockstate1);
+                    ItemStack itemstack1 = bucketpickup.pickupBlock(p_40704_, p_40703_, blockpos, blockstate1);
                     bucketpickup.getPickupSound(blockstate1).ifPresent((p_150709_) -> {
                         p_40704_.playSound(p_150709_, 1.0F, 1.0F);
                     });
@@ -248,7 +256,7 @@ public class ImplementManager {
         }
 
         var hallowSpiritType = HallowHelper.getSpiritType(stack);
-        var itemTag = stack.getTag();
+        var itemTag = ItemData.getTag(stack);
         if (hallowSpiritType == null && targetSpiritType != null) {
             hallowSpiritType = targetSpiritType;
             HallowHelper.addFakeEnchantment(itemTag);
@@ -263,14 +271,14 @@ public class ImplementManager {
             var spiritCount = hallowTag.getInt("spirit_count");
             hallowTag.putInt("spirit_count", Math.min(spiritCount + newSpirits, BUCKET_CAPACITY));
         }
-        event.setFilledBucket(stack);
-        event.setResult(Event.Result.ALLOW);
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.sidedSuccess(p_40703_.isClientSide()));
     }
 
     @SubscribeEvent
     public static void bonemealableImplement(PlayerInteractEvent.RightClickBlock event) {
         var item = event.getEntity().getItemInHand(event.getHand());
-        if (!(item.getItem() instanceof BlockItem bi) || !isImplement(item) || !item.getTag().contains("implement_max_uses"))
+        if (!(item.getItem() instanceof BlockItem bi) || !isImplement(item) || !ItemData.getTag(item).contains("implement_max_uses"))
             return;
         var blockstate = event.getLevel().getBlockState(event.getPos());
         if (blockstate.getBlock() != bi.getBlock()) return;
@@ -279,7 +287,7 @@ public class ImplementManager {
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
         bb.performBonemeal(sl, sl.random, event.getPos(), blockstate);
         sl.levelEvent(1505, event.getPos(), 0);
-        var tag = item.getTag();
+        var tag = ItemData.getTag(item);
         var remainingUses = tag.getInt("implement_remaining_uses") - 1;
         if (remainingUses > 0) {
             tag.putInt("implement_remaining_uses", remainingUses);
@@ -293,14 +301,15 @@ public class ImplementManager {
         var implementData = getImplementData(event.getEntity());
         if (implementData.isEmpty()) return;
         var itemName = implementData.getString("item");
-        if (event.getState().getBlock().asItem() == ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(itemName))) {
+        if (event.getState().getBlock().asItem() == BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName))) {
             event.setNewSpeed(event.getNewSpeed() * 3);
         }
     }
 
     @SubscribeEvent
-    public static void implementRangeIncrease(LivingEvent.LivingTickEvent event) {
-        if (!(event.getEntity() instanceof Player player)) return;
+    public static void implementRangeIncrease(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        if (!(((LivingEntity) event.getEntity()) instanceof Player player)) return;
         boolean holding = isImplement(player.getMainHandItem());
         CompoundTag persistentData = player.getPersistentData();
         boolean wasHolding = persistentData.contains(IMPLEMENT_MARKER);
@@ -320,12 +329,10 @@ public class ImplementManager {
     public static void attributeChange(ItemAttributeModifierEvent event) {
         if (!isImplement(event.getItemStack())) return;
         if (event.getItemStack().getItem() instanceof ArmorItem armor) {
-            if (event.getSlotType() != armor.getEquipmentSlot()) return;
-            event.addModifier(event.getItemStack().is(Tags.Items.ARMORS_BOOTS)
-                    ? Attributes.MOVEMENT_SPEED : Attributes.ARMOR, implementModifier);
+            event.addModifier(event.getItemStack().is(ItemTags.FOOT_ARMOR)
+                    ? Attributes.MOVEMENT_SPEED : Attributes.ARMOR, implementModifier, EquipmentSlotGroup.bySlot(armor.getEquipmentSlot()));
         } else if (event.getItemStack().is(Tags.Items.TOOLS)) {
-            if (event.getSlotType() != EquipmentSlot.MAINHAND) return;
-            event.addModifier(Attributes.ATTACK_SPEED, implementModifier);
+            event.addModifier(Attributes.ATTACK_SPEED, implementModifier, EquipmentSlotGroup.MAINHAND);
         }
     }
 
@@ -335,7 +342,7 @@ public class ImplementManager {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent e) {
+    public static void clientTick(ClientTickEvent.Post e) {
         if (!Keybindings.KEY_IMPLEMENT.consumeClick()) return;
         var player = Minecraft.getInstance().player;
         if (player == null) return;
@@ -344,17 +351,15 @@ public class ImplementManager {
 
     @SubscribeEvent
     public static void playerDeath(PlayerEvent.Clone e) {
-        e.getOriginal().reviveCaps();
-        e.getEntity().getCapability(PRACTICE_HANDLER).ifPresent(practice ->
+        OtherverseAttachments.practice(e.getEntity()).ifPresent(practice ->
         {
             practice.setImplement(getImplementData(e.getOriginal()), null);
             practice.setFamiliar(FamiliarManager.getFamiliarData(e.getOriginal()), null);
-            e.getOriginal().invalidateCaps();
 
             if (e.getOriginal().getPersistentData().getBoolean("hadImplement")) {
                 var implement = getImplementInstance(e.getEntity());
                 if (implement.isEmpty()) return;
-                implement.setTag(e.getOriginal().getPersistentData().getCompound("implementTag"));
+                ItemData.setTag(implement, e.getOriginal().getPersistentData().getCompound("implementTag"));
                 e.getEntity().getInventory().add(implement);
             }
         });
@@ -363,18 +368,13 @@ public class ImplementManager {
     @SubscribeEvent
     public static void playerSpawn(EntityJoinLevelEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer player)) return;
-        player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> practice.sync(player));
-    }
-
-    @SubscribeEvent
-    public static void attachCapabilities(AttachCapabilitiesEvent<Entity> e) {
-        PracticeCapabilityAttacher.attach(e);
+        OtherverseAttachments.practice(player).ifPresent(practice -> practice.sync(player));
     }
 
     @SubscribeEvent
     public static void tooltip(ItemTooltipEvent e) {
         if (!isImplement(e.getItemStack())) return;
-        var tag = e.getItemStack().getTag();
+        var tag = ItemData.getTag(e.getItemStack());
         if (tag == null) return;
         var spiritType = tag.getString("implement_spirit");
         e.getToolTip().add(Component.translatable("otherverse.tooltip.implement", SpiritType.getDisplayName(spiritType)).withStyle(Style.EMPTY.withColor(IMPLEMENT_UI_COLOR)));
@@ -415,9 +415,9 @@ public class ImplementManager {
 
     private static boolean canBeImplement(ItemStack item) {
         if (item.getTags().anyMatch(t -> t.location().getPath().contains("tool"))) return true;
-        if (allowedImplements.contains(ForgeRegistries.ITEMS.getKey(item.getItem()).toString())) return true;
+        if (allowedImplements.contains(BuiltInRegistries.ITEM.getKey(item.getItem()).toString())) return true;
         return item.is(Tags.Items.TOOLS) || item.is(Tags.Items.ARMORS) || item.is(Tags.Items.DYES) || item.getItem() instanceof ArmorItem
-                || durabilities.containsKey(item.getItem()) || item.isEdible() || item.is(Items.SCULK_SHRIEKER)
+                || durabilities.containsKey(item.getItem()) || item.has(DataComponents.FOOD) || item.is(Items.SCULK_SHRIEKER)
                 || item.is(Items.CHAIN) || item.is(Items.BUCKET) || item.is(Items.WATER_BUCKET) || item.is(Items.FLINT_AND_STEEL)
                 || item.is(Items.CLOCK) || item.is(OtherverseItems.HOMUNCULUS_HEART.get());
     }
@@ -425,9 +425,9 @@ public class ImplementManager {
     @SubscribeEvent
     public static void eatItem(LivingEntityUseItemEvent.Finish e) {
         var itemStack = e.getItem();
-        if (!isImplement(itemStack) || !itemStack.isEdible()) return;
-        if (itemStack.hasTag() && itemStack.getTag().contains("implement_max_uses")) {
-            var tag = itemStack.getTag();
+        if (!isImplement(itemStack) || !itemStack.has(DataComponents.FOOD)) return;
+        if (ItemData.hasTag(itemStack) && ItemData.getTag(itemStack).contains("implement_max_uses")) {
+            var tag = ItemData.getTag(itemStack);
             var newAmount = tag.getInt("implement_remaining_uses") - 1;
             if (newAmount <= 0) {
                 return;
@@ -439,12 +439,18 @@ public class ImplementManager {
 
     @SubscribeEvent
     public static void onPlaceShrieker(PlayerInteractEvent.RightClickBlock e) {
-        shriek(e);
+        if (shriek(e)) {
+            e.setCancellationResult(InteractionResult.CONSUME);
+            e.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
     public static void onClickShrieker(PlayerInteractEvent.RightClickItem e) {
-        shriek(e);
+        if (shriek(e)) {
+            e.setCancellationResult(InteractionResult.CONSUME);
+            e.setCanceled(true);
+        }
     }
 
     @SubscribeEvent
@@ -455,29 +461,29 @@ public class ImplementManager {
         RuinsManager.sendToRuins(sp);
     }
 
-    public static void shriek(PlayerInteractEvent e) {
+    /** @return true if the event should be cancelled (it was a shrieker implement). */
+    public static boolean shriek(PlayerInteractEvent e) {
         var stack = e.getItemStack();
-        if (!isImplement(stack) || !stack.is(Items.SCULK_SHRIEKER)) return;
-        e.setCancellationResult(InteractionResult.CONSUME);
-        e.setCanceled(true);
-        if (!(e.getLevel() instanceof ServerLevel sl)) return;
+        if (!isImplement(stack) || !stack.is(Items.SCULK_SHRIEKER)) return false;
+        if (!(e.getLevel() instanceof ServerLevel sl)) return true;
         var player = e.getEntity();
         if (!player.isCreative()) {
-            if (player.experienceLevel < 1) return;
+            if (player.experienceLevel < 1) return true;
             player.giveExperienceLevels(-1);
         }
         var pos = player.blockPosition();
         var didSpawn = SpawnUtil.trySpawnMob(EntityType.WARDEN, MobSpawnType.TRIGGERED, sl, pos, 20, 5, 6, SpawnUtil.Strategy.ON_TOP_OF_COLLIDER).isPresent();
-        if (!didSpawn) return;
+        if (!didSpawn) return true;
         player.getInventory().removeItem(stack);
         Warden.applyDarknessAround(sl, Vec3.atCenterOf(pos), null, 40);
         sl.levelEvent(3007, pos, 0);
         sl.gameEvent(GameEvent.SHRIEK, pos, GameEvent.Context.of(player));
+        return true;
     }
 
     public static CompoundTag getImplementData(Player player) {
         AtomicReference<CompoundTag> tag = new AtomicReference<>(new CompoundTag());
-        player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> {
+        OtherverseAttachments.practice(player).ifPresent(practice -> {
             tag.set(practice.getImplement());
         });
         return tag.get();
@@ -487,13 +493,13 @@ public class ImplementManager {
         var tag = getImplementData(player);
         if (!tag.contains("item")) return ItemStack.EMPTY;
         var itemName = tag.getString("item");
-        var stack = new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(itemName)));
+        var stack = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.parse(itemName)));
         addImplementTag(stack, tag);
         return stack;
     }
 
     public static boolean isImplement(ItemStack itemStack) {
-        return itemStack.hasTag() && itemStack.getTag().contains("implement");
+        return ItemData.hasTag(itemStack) && ItemData.getTag(itemStack).contains("implement");
     }
 
     private static void addImplementTag(ItemStack item, CompoundTag playerImplementTag) {
@@ -509,12 +515,12 @@ public class ImplementManager {
             hallowTag.putInt("spirit_count", amount);
             hallowTag.putInt("capacity", Math.max(amount, hallowTag.getInt("capacity")));
         }
-        item.setTag(itemTag);
+        ItemData.setTag(item, itemTag);
     }
 
     // left in for backwards compatibility
     private static void addImplementTagOld(ItemStack item, CompoundTag playerImplementTag) {
-        var itemTag = item.getOrCreateTag();
+        var itemTag = ItemData.getOrCreateTag(item);
         itemTag.putBoolean("implement", true);
         itemTag.putInt("implement_mode", 0);
         if (item.getItem() instanceof DyeItem dye) {
@@ -533,7 +539,7 @@ public class ImplementManager {
             }
         }
         var durability = durabilities.get(item.getItem());
-        if (item.isEdible()) {
+        if (item.has(DataComponents.FOOD)) {
             durability = 9;
         }
         if (durability != null) {
@@ -545,10 +551,10 @@ public class ImplementManager {
     public static void makeImplement(ServerPlayer player, ItemStack item) {
         var playerImplementTag = new CompoundTag();
         if (item.is(Items.WATER_BUCKET)) item = new ItemStack(Items.BUCKET);
-        playerImplementTag.putString("item", ForgeRegistries.ITEMS.getKey(item.getItem()).toString());
+        playerImplementTag.putString("item", BuiltInRegistries.ITEM.getKey(item.getItem()).toString());
 
         // modify item tag, this will get saved
-        var itemTag = item.getOrCreateTag();
+        var itemTag = ItemData.getOrCreateTag(item);
         itemTag.putBoolean("implement", true);
         itemTag.putInt("implement_mode", 0);
         if (item.getItem() instanceof DyeItem dye) {
@@ -561,7 +567,7 @@ public class ImplementManager {
             itemTag.put("hallow", hallowTag);
         }
         var durability = durabilities.get(item.getItem());
-        if (item.isEdible()) {
+        if (item.has(DataComponents.FOOD)) {
             durability = 9;
         }
         if (durability != null) {
@@ -573,8 +579,8 @@ public class ImplementManager {
         }
 
         var mostSpirit = Spirits.OVERWORLD;
-        if (item.hasTag() && item.getTag().contains("hallow")) {
-            mostSpirit = Spirits.spiritsByLabel.get(item.getTag().getCompound("hallow").getString("spirit_type"));
+        if (ItemData.hasTag(item) && ItemData.getTag(item).contains("hallow")) {
+            mostSpirit = Spirits.spiritsByLabel.get(ItemData.getTag(item).getCompound("hallow").getString("spirit_type"));
         } else if (item.is(Items.BUCKET)) {
             mostSpirit = Spirits.TECH;
         } else if (item.getItem() instanceof MobBucketItem) {
@@ -596,11 +602,11 @@ public class ImplementManager {
         playerImplementTag.putString("spirit", mostSpirit.label());
         itemTag.putString("implement_spirit", mostSpirit.label());
         playerImplementTag.put("item_tag", itemTag);
-        player.getCapability(PRACTICE_HANDLER).ifPresent(practice -> practice.setImplement(playerImplementTag, player));
+        OtherverseAttachments.practice(player).ifPresent(practice -> practice.setImplement(playerImplementTag, player));
         CuriosApi.getCuriosInventory(player).ifPresent(inventory -> {
-            var uuid = UUID.fromString("fad38921-4c76-46fe-b5fa-14a6eede9dba");
-            inventory.removeSlotModifier("implement", uuid);
-            inventory.addPermanentSlotModifier("implement", uuid, "Implement", 1, AttributeModifier.Operation.ADDITION);
+            var id = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "implement_slot");
+            inventory.removeSlotModifier("implement", id);
+            inventory.addPermanentSlotModifier("implement", id, 1, AttributeModifier.Operation.ADD_VALUE);
         });
         Otherverse.ADVANCEMENTS.trigger(player, "implementum");
     }
@@ -622,19 +628,19 @@ public class ImplementManager {
         for (var i = 0; i < inventory.getContainerSize(); i++) {
             var item = inventory.getItem(i);
             if (isImplement(item)) {
-                implementTag = item.getTag();
+                implementTag = ItemData.getTag(item);
                 inventory.removeItem(i, item.getCount());
                 hadImplement = true;
             }
         }
         var curioInv = CuriosApi.getCuriosInventory(p);
         if (curioInv.isPresent()) {
-            for (Map.Entry<String, ICurioStacksHandler> entry : curioInv.resolve().get().getCurios().entrySet()) {
+            for (Map.Entry<String, ICurioStacksHandler> entry : curioInv.get().getCurios().entrySet()) {
                 ICurioStacksHandler curioInventory = entry.getValue();
                 var stacks = curioInventory.getStacks();
                 for (var i = 0; i < stacks.getSlots(); i++) {
                     if (isImplement(stacks.getStackInSlot(i))) {
-                        implementTag = stacks.getStackInSlot(i).getTag();
+                        implementTag = ItemData.getTag(stacks.getStackInSlot(i));
                         stacks.setStackInSlot(i, ItemStack.EMPTY);
                         hadImplement = true;
                     }
@@ -643,7 +649,7 @@ public class ImplementManager {
         }
         for (var slot : EquipmentSlot.values()) {
             if (isImplement(p.getItemBySlot(slot))) {
-                implementTag = p.getItemBySlot(slot).getTag();
+                implementTag = ItemData.getTag(p.getItemBySlot(slot));
                 p.setItemSlot(slot, ItemStack.EMPTY);
                 hadImplement = true;
             }
@@ -667,7 +673,7 @@ public class ImplementManager {
         var curioInv = CuriosApi.getCuriosInventory(player);
         ItemStack implementItem = null;
         if (curioInv.isPresent()) {
-            var itemHolder = curioInv.resolve().get().findFirstCurio(ImplementManager::isImplement);
+            var itemHolder = curioInv.get().findFirstCurio(ImplementManager::isImplement);
             if (itemHolder.isPresent()) {
                 implementItem = itemHolder.get().stack();
             }
@@ -690,8 +696,8 @@ public class ImplementManager {
             LOGGER.debug("already has implement: " + implementItem);
             if (implementItem.getItem() instanceof DiggerItem) {
                 changeImplementMode(implementItem, player);
-            } else if (implementItem.getTag().contains("hallow")) {
-                var hallow = implementItem.getTag().getCompound("hallow");
+            } else if (ItemData.getTag(implementItem).contains("hallow")) {
+                var hallow = ItemData.getTag(implementItem).getCompound("hallow");
                 if (!player.isCreative() && !SelfManager.changeSelf(player, -1)) return;
                 hallow.putInt("spirit_count", Math.min(hallow.getInt("capacity"), hallow.getInt("spirit_count") + REFILL_AMOUNT));
             }
@@ -725,16 +731,16 @@ public class ImplementManager {
     }
 
     private static void changeImplementMode(ItemStack item, ServerPlayer player) {
-        var oldMode = item.getTag().getInt("implement_mode");
+        var oldMode = ItemData.getTag(item).getInt("implement_mode");
         var vals = ImplementVeinMining.MiningMode.values();
         var newModeIndex = (oldMode + 1) % vals.length;
         var newMode = ImplementVeinMining.MiningMode.values()[newModeIndex];
         player.displayClientMessage(Component.translatable("otherverse.implement.mode." + newMode.name().toLowerCase(Locale.ROOT)), true);
-        item.getTag().putInt("implement_mode", newModeIndex);
+        ItemData.getTag(item).putInt("implement_mode", newModeIndex);
     }
 
     public static void preloadImplements() {
-        for (var item : ForgeRegistries.ITEMS) {
+        for (var item : BuiltInRegistries.ITEM) {
             if (item instanceof BlockItem bi && bi.getBlock() instanceof BonemealableBlock) {
                 durabilities.put(item, 32);
             }

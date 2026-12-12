@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
@@ -39,8 +40,8 @@ public class DemesnesPortalRenderer implements BlockEntityRenderer<DemesnesPorta
         pose.translate(0.5f, 0, 0.5f);
         pose.mulPose(new Quaternionf().rotateY(rot * Mth.TWO_PI / 360));
         pose.translate(-0.5f, 0, -0.5f);
-        BeaconRenderer.renderBeaconBeam(pose, buffers, BEAM_LOCATION, mc.getPartialTick(), 1,
-                mc.level.getGameTime(), 0, height, portal.color, 0.2F, 0.3F);
+        BeaconRenderer.renderBeaconBeam(pose, buffers, BEAM_LOCATION, mc.getTimer().getGameTimeDeltaPartialTick(true), 1,
+                mc.level.getGameTime(), 0, height, ItemData.argb(portal.color), 0.2F, 0.3F);
         pose.popPose();
 
         RenderSystem.enableBlend();
@@ -81,24 +82,23 @@ public class DemesnesPortalRenderer implements BlockEntityRenderer<DemesnesPorta
         long millis = System.currentTimeMillis();
         var rot = (millis % (speed * 360L)) * 1f / speed;
         poseStack.mulPose(new Quaternionf().rotateY(rot* Mth.TWO_PI / 360));
-        BufferBuilder bufferbuilder = Tesselator.getInstance().getBuilder();
 
         var pose = poseStack.last().pose();
         var r = size * 0.5f;
 
-        bufferbuilder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        bufferbuilder.vertex(pose, -r, 0, -r).uv(0, 0).color(color).endVertex();
-        bufferbuilder.vertex(pose, -r, 0, r).uv(0, 1).color(color).endVertex();
-        bufferbuilder.vertex(pose, r, 0, r).uv(1, 1).color(color).endVertex();
-        bufferbuilder.vertex(pose, r, 0, -r).uv(1, 0).color(color).endVertex();
-        BufferUploader.drawWithShader(bufferbuilder.end());
+        BufferBuilder bufferbuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bufferbuilder.addVertex(pose, -r, 0, -r).setUv(0, 0).setColor(color);
+        bufferbuilder.addVertex(pose, -r, 0, r).setUv(0, 1).setColor(color);
+        bufferbuilder.addVertex(pose, r, 0, r).setUv(1, 1).setColor(color);
+        bufferbuilder.addVertex(pose, r, 0, -r).setUv(1, 0).setColor(color);
+        BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
 
-        bufferbuilder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        bufferbuilder.vertex(pose, r, 0, -r).uv(1, 0).color(color).endVertex();
-        bufferbuilder.vertex(pose, r, 0, r).uv(1, 1).color(color).endVertex();
-        bufferbuilder.vertex(pose, -r, 0, r).uv(0, 1).color(color).endVertex();
-        bufferbuilder.vertex(pose, -r, 0, -r).uv(0, 0).color(color).endVertex();
-        BufferUploader.drawWithShader(bufferbuilder.end());
+        bufferbuilder = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
+        bufferbuilder.addVertex(pose, r, 0, -r).setUv(1, 0).setColor(color);
+        bufferbuilder.addVertex(pose, r, 0, r).setUv(1, 1).setColor(color);
+        bufferbuilder.addVertex(pose, -r, 0, r).setUv(0, 1).setColor(color);
+        bufferbuilder.addVertex(pose, -r, 0, -r).setUv(0, 0).setColor(color);
+        BufferUploader.drawWithShader(bufferbuilder.buildOrThrow());
 
         poseStack.popPose();
     }

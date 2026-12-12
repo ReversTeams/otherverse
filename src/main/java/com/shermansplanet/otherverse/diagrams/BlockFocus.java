@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.diagrams;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.BindingInfo;
@@ -24,7 +26,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -52,8 +53,8 @@ public class BlockFocus implements IFocus {
             blockReplacements.put(Blocks.NETHER_PORTAL, Spirits.spiritItems.get(Spirits.NETHER).get());
             blockReplacements.put(Blocks.FIRE, Spirits.spiritItems.get(Spirits.FIRE).get());
             blockReplacements.put(Blocks.SOUL_FIRE, Spirits.spiritItems.get(Spirits.FIRE).get());
-            blockReplacements.put(ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice_panicles")),
-                    ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice_panicle")));
+            blockReplacements.put(BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice_panicles")),
+                    BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("farmersdelight", "rice_panicle")));
             //farmersdelight:rice_panicles
         }
         return blockReplacements.get(b);
@@ -100,8 +101,8 @@ public class BlockFocus implements IFocus {
             var countcap = HallowHelper.getShrineSpiritCountAndCapacity(level, blockPos, spiritType);
             newHallowTag.putInt("spirit_count", countcap.getFirst());
             newHallowTag.putInt("capacity", countcap.getSecond());
-            stack.getOrCreateTag().put("hallow", newHallowTag);
-            HallowHelper.addFakeEnchantment(stack.getTag());
+            ItemData.getOrCreateTag(stack).put("hallow", newHallowTag);
+            HallowHelper.addFakeEnchantment(ItemData.getTag(stack));
         }
         if (stack.is(Items.AIR)) {
             if (level.isWaterAt(blockPos)) {
@@ -126,7 +127,7 @@ public class BlockFocus implements IFocus {
     public void removeItem() {
         var bs = level.getBlockState(blockPos);
         if (bs.getBlock() instanceof BucketPickup bp && level.isWaterAt(blockPos)) {
-            bp.pickupBlock(level, blockPos, bs);
+            bp.pickupBlock(null, level, blockPos, bs);
             bp.getPickupSound(bs).ifPresent((soundEvent) ->
                     level.playSound(null, blockPos, soundEvent, SoundSource.BLOCKS, 1, 1));
         } else {

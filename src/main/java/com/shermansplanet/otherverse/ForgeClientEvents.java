@@ -1,5 +1,9 @@
 package com.shermansplanet.otherverse;
+import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.BindingManager;
@@ -21,13 +25,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.*;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.*;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.client.ICuriosScreen;
 
@@ -36,7 +39,7 @@ import java.util.HashMap;
 import java.util.Optional;
 import java.util.UUID;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class ForgeClientEvents {
 
     private static final HashMap<UUID, Optional<LivingEntity>> bossCache = new HashMap<>();
@@ -73,17 +76,17 @@ public class ForgeClientEvents {
         var menu = mc.player.containerMenu;
         if (menu.containerId == mc.player.inventoryMenu.containerId) return;
         var stack = menu.getCarried();
-        if (ImplementManager.isImplement(stack)) event.setCanceled(true);
+        if (ImplementManager.isImplement(stack) && event instanceof ICancellableEvent c) c.setCanceled(true);
         var slot = containerScreen.getSlotUnderMouse();
         if (slot == null) return;
-        if (ImplementManager.isImplement(slot.getItem())) event.setCanceled(true);
+        if (ImplementManager.isImplement(slot.getItem()) && event instanceof ICancellableEvent c) c.setCanceled(true);
     }
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void renderFog(ViewportEvent.RenderFog event) {
         var player = Minecraft.getInstance().player;
         if (!player.level().dimension().location().getPath().equals("ruins")) return;
-        if (player.getEyeInFluidType() != net.minecraftforge.common.ForgeMod.EMPTY_TYPE.get()) return;
+        if (player.getEyeInFluidType() != net.neoforged.neoforge.common.NeoForgeMod.EMPTY_TYPE.value()) return;
         if (player.isInPowderSnow) return;
         event.setNearPlaneDistance(-32);
         event.setFarPlaneDistance(200);
@@ -106,8 +109,7 @@ public class ForgeClientEvents {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) return;
+    public static void clientTick(ClientTickEvent.Pre event) {
         if (Keybindings.KEY_SIGHT.consumeClick()) {
             if (!canToggleSight()) return;
             SightManager.toggleSight();
@@ -122,8 +124,8 @@ public class ForgeClientEvents {
             if (sightItems.contains(item.getItem())) return true;
         }
         var inv = CuriosApi.getCuriosInventory(player);
-        if (!inv.isPresent() || inv.resolve().isEmpty()) return false;
-        for (var curioInventory : inv.resolve().get().getCurios().values()) {
+        if (!inv.isPresent() || inv.isEmpty()) return false;
+        for (var curioInventory : inv.get().getCurios().values()) {
             var stacks = curioInventory.getStacks();
             for (var i = 0; i < stacks.getSlots(); i++) {
                 if (sightItems.contains(stacks.getStackInSlot(i).getItem())) return true;

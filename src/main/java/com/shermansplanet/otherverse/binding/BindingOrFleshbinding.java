@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.binding;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.demesnes.DemesnesManager;
@@ -52,9 +53,9 @@ public class BindingOrFleshbinding {
 
     public static BindingInfo getFromSpindle(ChalkCircle circle) {
         if (!(circle.getLevel() instanceof ServerLevel sl)) return null;
-        if (!circle.getItem().hasTag()) return null;
-        if (!circle.getItem().getTag().contains("sympathy_target")) return null;
-        var otherEntity = SympathyManager.getEntityByUniqueId(circle.getItem().getTag().getString("sympathy_target"), sl);
+        if (!ItemData.hasTag(circle.getItem())) return null;
+        if (!ItemData.getTag(circle.getItem()).contains("sympathy_target")) return null;
+        var otherEntity = SympathyManager.getEntityByUniqueId(ItemData.getTag(circle.getItem()).getString("sympathy_target"), sl);
         if (!(otherEntity instanceof LivingEntity le)) return null;
         if (le.isRemoved() || !le.isAlive()) return null;
         if (!le.getPersistentData().contains("bindingId")) return null;
@@ -76,15 +77,15 @@ public class BindingOrFleshbinding {
         position = circle.getPos();
         entityType = IdolItem.getType(item);
         idolItem = item;
-        isCreative = !item.hasTag() || !item.getTag().contains("mob_data");
+        isCreative = !ItemData.hasTag(item) || !ItemData.getTag(item).contains("mob_data");
         if (!isCreative) {
-            idolTag = item.getTag().getCompound("mob_data").getCompound("EntityTag");
+            idolTag = ItemData.getTag(item).getCompound("mob_data").getCompound("EntityTag");
             var hasPerk = false;
             if (level instanceof ServerLevel sl) {
                 var demesne = DemesnesManager.getData(sl, position);
                 if (demesne != null && demesne.getPerkLevel(DemesnesManager.DemesnePerk.IDOLS) != 0) hasPerk = true;
             }
-            efficiencyReduction = (hasPerk || item.getTag().getString("material").equals("minecraft:diamond")) ? 1 : 3;
+            efficiencyReduction = (hasPerk || ItemData.getTag(item).getString("material").equals("minecraft:diamond")) ? 1 : 3;
         } else {
             efficiencyReduction = 1;
         }
@@ -204,7 +205,7 @@ public class BindingOrFleshbinding {
             if (demesne != null && demesne.getPerkLevel(DemesnesManager.DemesnePerk.IDOLS) != 0) return true;
         }
         if (isIdol && !isCreative) {
-            var mat = idolItem.getTag().getString("material");
+            var mat = ItemData.getTag(idolItem).getString("material");
             return mat.equals("minecraft:diamond") || mat.equals("minecraft:lapis_block");
         }
         return true;

@@ -1,5 +1,7 @@
 package com.shermansplanet.otherverse.spirits;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.OtherversePacketHandler;
 import com.shermansplanet.otherverse.binding.MobBindingInfluenceUtils;
@@ -17,18 +19,18 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import com.shermansplanet.otherverse.net.Target;
 
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class Chronomancy {
 
     // weak so entities that are removed while frozen don't keep their level alive
@@ -79,10 +81,10 @@ public class Chronomancy {
         var didTick = !frozenEntitiesForServer.contains(entity);
         if (doesTick && !didTick) {
             frozenEntitiesForServer.remove(entity);
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), new ChronomancyMessage(entity.getId(), true));
+            OtherversePacketHandler.INSTANCE.send(Target.all(), new ChronomancyMessage(entity.getId(), true));
         } else if (didTick && !doesTick) {
             frozenEntitiesForServer.add(entity);
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), new ChronomancyMessage(entity.getId(), false));
+            OtherversePacketHandler.INSTANCE.send(Target.all(), new ChronomancyMessage(entity.getId(), false));
         }
         return doesTick;
     }

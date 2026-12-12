@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.minecraft.world.phys.Vec3;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.BindingManager;
@@ -21,7 +22,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
@@ -59,7 +60,7 @@ public class DemesnesClaimRitual {
         maxBlock = beacon.maxBlock;
         claimPos = msg.centerPos();
         spiritType = beacon.spiritType;
-        ritualBounds = new AABB(minBlock, maxBlock);
+        ritualBounds = new AABB(Vec3.atLowerCornerOf(minBlock), Vec3.atLowerCornerOf(maxBlock));
         makeEvent();
         levelId = DiagramManager.getDimensionHash(level);
     }
@@ -81,7 +82,7 @@ public class DemesnesClaimRitual {
             if (progress == 1) setWave(1);
         }
         if (tickCount % 10 != 0) return;
-        if (claimant == null || !claimant.isAddedToWorld() || !claimant.isAlive()) {
+        if (claimant == null || !claimant.isAddedToLevel() || !claimant.isAlive()) {
             abandon();
             return;
         }
@@ -145,7 +146,7 @@ public class DemesnesClaimRitual {
         }
         if (currentWave != null) {
             for (var entity : currentWave.entities) {
-                if (entity == null || !entity.isAddedToWorld() || !entity.isAlive()) continue;
+                if (entity == null || !entity.isAddedToLevel() || !entity.isAlive()) continue;
                 var r = level.random;
                 for (int i = 0; i < 8; ++i) {
                     double d0 = r.nextGaussian() * 0.02D;

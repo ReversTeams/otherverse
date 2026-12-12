@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    {
+      "item": "otherverse:salt"
+    },
+    {
+      "item": "otherverse:sulfur"
+    },
+    {
+      "item": "otherverse:quicksilver"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "otherverse:cinnabar"
+  }
+}

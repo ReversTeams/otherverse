@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "b!b",
+    "!a!",
+    "b!b"
+  ],
+  "key": {
+    "!": {
+      "item": "minecraft:book"
+    },
+    "a": {
+      "tag": "minecraft:doors"
+    },
+    "b": {
+      "tag": "c:fences"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "patchouli:guide_book",
+    "components": {
+      "patchouli:book": "otherverse:demesnes"
+    }
+  }
+}

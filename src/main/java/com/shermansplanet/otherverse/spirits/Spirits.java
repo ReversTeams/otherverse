@@ -1,9 +1,9 @@
 package com.shermansplanet.otherverse.spirits;
+import net.neoforged.neoforge.registries.DeferredHolder;
 
 import com.mojang.logging.LogUtils;
 import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
-import net.minecraftforge.registries.RegistryObject;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -17,7 +17,7 @@ Spirits {
 
   private static final Logger LOGGER = LogUtils.getLogger();
 
-  public static final HashMap<SpiritType, RegistryObject<Item>> spiritItems = new HashMap<>();
+  public static final HashMap<SpiritType, DeferredHolder<Item, Item>> spiritItems = new HashMap<>();
   public static final List<SpiritType> allSpiritTypes = new LinkedList<>();
   public static final HashMap<String, SpiritType> spiritsByLabel = new HashMap<>();
   public static final HashMap<Integer, SpiritType> spiritsById = new HashMap<>();

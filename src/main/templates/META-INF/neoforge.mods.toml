@@ -1,0 +1,71 @@
+modLoader = "javafml"
+loaderVersion = "${loader_version_range}"
+license = "${mod_license}"
+issueTrackerURL = "https://docs.google.com/forms/d/e/1FAIpQLSeV4zLsIdI2NieANylerVFjOCRoEuPN72IN7Ehl9i4ot70Psw/viewform"
+showAsResourcePack = false
+
+[[mods]]
+modId = "${mod_id}"
+version = "${mod_version}"
+displayName = "${mod_name}"
+logoFile = "logo.png"
+authors = "Tickbug"
+description = '''
+  An expansive open-ended magic mod.
+'''
+
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+# NeoForge 1.21 reads mixin configs from here instead of the jar manifest
+[[mixins]]
+config = "mixins.otherverse.json"
+
+[[dependencies.${mod_id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neo_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft_version_range}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "pehkui"
+type = "required"
+versionRange = "[3.8,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "patchouli"
+type = "required"
+versionRange = "[1.21.1-93,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "jei"
+type = "optional"
+versionRange = "[19,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.${mod_id}]]
+modId = "geckolib"
+type = "required"
+versionRange = "[4.7,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${mod_id}]]
+modId = "curios"
+type = "required"
+versionRange = "[9.0,)"
+ordering = "NONE"
+side = "BOTH"

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.others;
+import net.minecraft.tags.BlockTags;
 
 import com.shermansplanet.otherverse.diagrams.SelfManager;
 import com.shermansplanet.otherverse.ruins.RuinsManager;
@@ -21,7 +22,6 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 
-import static com.ibm.icu.impl.ValidIdentifiers.Datatype.x;
 
 public class Snuffer extends Monster {
 
@@ -41,7 +41,7 @@ public class Snuffer extends Monster {
     }
 
     protected float getBlockSpeedFactor() {
-        return this.onSoulSpeedBlock() ? 1.0F : super.getBlockSpeedFactor();
+        return this.level().getBlockState(this.getBlockPosBelowThatAffectsMyMovement()).is(BlockTags.SOUL_SPEED_BLOCKS) ? 1.0F : super.getBlockSpeedFactor();
     }
 
     public boolean hurt(DamageSource source, float amount) {
@@ -94,7 +94,7 @@ public class Snuffer extends Monster {
                     snuffer.setAggressive(false);
                 }
             }
-            if (target != null && attackCooldown <= 0 && snuffer.getPerceivedTargetDistanceSquareForMeleeAttack(target) < 2 * 2) {
+            if (target != null && attackCooldown <= 0 && snuffer.distanceToSqr(target) < 2 * 2) {
                 SelfManager.SelfDrainAttack(snuffer, target);
                 attackCooldown = 20;
             }

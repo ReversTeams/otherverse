@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.binding;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -11,8 +12,6 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.storage.loot.Deserializers;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -21,21 +20,21 @@ import java.util.List;
 import java.util.Map;
 
 public class LootHelper extends SimpleJsonResourceReloadListener {
-    private static final Gson GSON = Deserializers.createLootTableSerializer().create();
+    private static final Gson GSON = new com.google.gson.GsonBuilder().create(); // only reads raw JSON
     private static final Logger LOGGER = LogUtils.getLogger();
 
     public static final HashMap<Item, List<EntityType<?>>> entitiesThatDropItem = new HashMap<>();
 
     public LootHelper() {
-        super(GSON, "loot_tables");
+        super(GSON, "loot_table"); // folder renamed in 1.21
     }
 
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> map, ResourceManager resourceManager, ProfilerFiller filler) {
         entitiesThatDropItem.clear();
-        for (var et : ForgeRegistries.ENTITY_TYPES) {
+        for (var et : BuiltInRegistries.ENTITY_TYPE) {
             var dropCount = 0;
-            var lootTable = map.get(et.getDefaultLootTable());
+            var lootTable = map.get(et.getDefaultLootTable().location());
             if (lootTable == null) {
                 continue;
             }
@@ -52,13 +51,13 @@ public class LootHelper extends SimpleJsonResourceReloadListener {
                         continue;
                     }
                     var name = entry.getAsJsonObject().get("name").getAsString();
-                    var item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(name));
+                    var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(name));
                     addItemToType(item, et);
                     dropCount++;
                 }
             }
         }
-        for (var item : ForgeRegistries.ITEMS) {
+        for (var item : BuiltInRegistries.ITEM) {
             if (item.getDefaultInstance().is(ItemTags.WOOL)) addItemToType(item, EntityType.SHEEP);
         }
     }

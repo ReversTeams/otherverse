@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.diagrams;
+import com.shermansplanet.otherverse.TexturedButton;
 
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -41,10 +42,10 @@ public class ChalkCircleScreen extends AbstractContainerScreen<ChalkCircleMenu> 
         super(menu, inventory, component);
         this.menu = menu;
 
-        this.cancelButton = new ImageButton(0, 0, 15, 15, 189, 3, 15, SCREEN_LOCATION, 256, 256, (p_170074_) -> {
+        this.cancelButton = new TexturedButton(0, 0, 15, 15, 189, 3, 15, SCREEN_LOCATION, 256, 256, (p_170074_) -> {
             onClose();
         });
-        this.confirmButton = new ImageButton(0, 0, 17, 17, 206, 2, 17, SCREEN_LOCATION, 256, 256, (p_170074_) -> {
+        this.confirmButton = new TexturedButton(0, 0, 17, 17, 206, 2, 17, SCREEN_LOCATION, 256, 256, (p_170074_) -> {
             OtherversePacketHandler.INSTANCE.sendToServer(new SetInscriptionMessage(new BlockPos(menu.centerX.get(), menu.centerY.get(), menu.centerZ.get()), editBox.getValue()));
             onClose();
         });
@@ -97,7 +98,7 @@ public class ChalkCircleScreen extends AbstractContainerScreen<ChalkCircleMenu> 
 
     @Override
     public void containerTick() {
-        this.editBox.tick();
+        // EditBox#tick was removed in 1.20.2 (cursor blink is time-based now)
     }
 
     @Override
@@ -107,7 +108,7 @@ public class ChalkCircleScreen extends AbstractContainerScreen<ChalkCircleMenu> 
 
     @Override
     public void render(GuiGraphics graphics, int p_95529_, int p_95530_, float p_95531_) {
-        this.renderBackground(graphics);
+        this.renderBackground(graphics, p_95529_, p_95530_, p_95531_);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShaderTexture(0, SCREEN_LOCATION);

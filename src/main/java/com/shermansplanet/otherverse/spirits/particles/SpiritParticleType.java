@@ -1,18 +1,24 @@
 package com.shermansplanet.otherverse.spirits.particles;
 
-import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.core.particles.ItemParticleOption;
-import net.minecraft.core.particles.ParticleOptions.Deserializer;
 import net.minecraft.core.particles.ParticleType;
 
 public class SpiritParticleType extends ParticleType<ItemParticleOption> {
 
   public SpiritParticleType() {
-    super(false, ItemParticleOption.DESERIALIZER);
+    super(false);
   }
 
   @Override
-  public Codec<ItemParticleOption> codec() {
+  public MapCodec<ItemParticleOption> codec() {
     return ItemParticleOption.codec(this);
+  }
+
+  @Override
+  public StreamCodec<? super RegistryFriendlyByteBuf, ItemParticleOption> streamCodec() {
+    return ItemParticleOption.streamCodec(this);
   }
 }

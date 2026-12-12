@@ -1,7 +1,7 @@
 {
     "name": "Banshee",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'otherverse',entity_type_path:'banshee'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'otherverse',entity_type_path:'banshee'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

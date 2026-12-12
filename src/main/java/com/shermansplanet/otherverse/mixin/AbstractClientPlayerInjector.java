@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.mixin;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.client.resources.PlayerSkin;
 
 import com.mojang.authlib.GameProfile;
 import com.shermansplanet.otherverse.Otherverse;
@@ -24,7 +26,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(AbstractClientPlayer.class)
-public class AbstractClientPlayerInjector extends Player implements ITextureSetter {
+public abstract class AbstractClientPlayerInjector extends Player implements ITextureSetter {
     private ResourceLocation overrideTexture;
 
     public AbstractClientPlayerInjector(Level p_219727_, BlockPos p_219728_, float p_219729_, GameProfile p_219730_, @Nullable ProfilePublicKey p_219731_) {
@@ -43,17 +45,24 @@ public class AbstractClientPlayerInjector extends Player implements ITextureSett
         return playerinfo != null && playerinfo.getGameMode() == GameType.CREATIVE;
     }
 
-    @Inject(method = "getSkinTextureLocation", at = @At("HEAD"), cancellable = true)
-    public void onGetTextureLocation(CallbackInfoReturnable<ResourceLocation> ci) {
+    // 1.20.2+ replaced getSkinTextureLocation() with getSkin() returning a PlayerSkin record
+    @Inject(method = "getSkin", at = @At("RETURN"), cancellable = true)
+    public void onGetSkin(CallbackInfoReturnable<PlayerSkin> ci) {
         if (overrideTexture != null) {
-            ci.setReturnValue(overrideTexture);
-            ci.cancel();
+            var skin = ci.getReturnValue();
+            ci.setReturnValue(new PlayerSkin(overrideTexture, skin.textureUrl(), skin.capeTexture(),
+                    skin.elytraTexture(), skin.model(), skin.secure()));
         }
     }
 
+    @Override
     protected float getBlockSpeedFactor() {
-        return this.onSoulSpeedBlock() && (EnchantmentHelper.getEnchantmentLevel(Enchantments.SOUL_SPEED, this) > 0
-                || FamiliarManager.hasFamiliarType(this, Otherverse.SNUFFER.get())) ? 1.0F : super.getBlockSpeedFactor();
+        // Snuffer familiars walk on soul sand/soil like Soul Speed (vanilla now handles the enchantment itself)
+        if (FamiliarManager.hasFamiliarType(this, Otherverse.SNUFFER.get())
+                && this.level().getBlockState(this.getBlockPosBelowThatAffectsMyMovement()).is(BlockTags.SOUL_SPEED_BLOCKS)) {
+            return 1.0F;
+        }
+        return super.getBlockSpeedFactor();
     }
 
     @Override
@@ -71,7 +80,7 @@ public class AbstractClientPlayerInjector extends Player implements ITextureSett
 
     public boolean isSkinLoadedForReskin() {
         var playerInfo = getPlayerInfo();
-        if (playerInfo == null || !playerInfo.isSkinLoaded()) return false;
-        return playerInfo.getSkinLocation() != DefaultPlayerSkin.getDefaultSkin(playerInfo.getProfile().getId());
+        if (playerInfo == null) return false;
+        return !playerInfo.getSkin().texture().equals(DefaultPlayerSkin.get(playerInfo.getProfile().getId()).texture());
     }
 }

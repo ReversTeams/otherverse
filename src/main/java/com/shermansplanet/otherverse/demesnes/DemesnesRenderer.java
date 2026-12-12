@@ -1,5 +1,9 @@
 package com.shermansplanet.otherverse.demesnes;
+import com.shermansplanet.otherverse.ItemData;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -15,15 +19,14 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.event.ViewportEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.server.ServerAboutToStartEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.NetworkEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import com.shermansplanet.otherverse.net.PacketContext;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -33,7 +36,7 @@ import java.util.Objects;
 import java.util.function.Supplier;
 
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class DemesnesRenderer {
 
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -106,7 +109,7 @@ public class DemesnesRenderer {
                 pose.pushPose();
                 pose.translate(pos.getX(), pos.getY(), pos.getZ());
                 BeaconRenderer.renderBeaconBeam(pose, buffers, BEAM_LOCATION, partialTick, 1,
-                        mc.level.getGameTime(), 0, (int) (400 * lerp), beamColor, 0.2F * thickness, 0.25F);
+                        mc.level.getGameTime(), 0, (int) (400 * lerp), ItemData.argb(beamColor), 0.2F * thickness, 0.25F);
                 pose.popPose();
             }
         }
@@ -124,7 +127,7 @@ public class DemesnesRenderer {
             return;
         var col = currentDemesne.color;
         var add = (float) (col.x + col.y + col.z) * 0.1f + 0.1f;
-        float f = Minecraft.getInstance().level.getTimeOfDay(Minecraft.getInstance().getPartialTick());
+        float f = Minecraft.getInstance().level.getTimeOfDay(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true));
         float f1 = Mth.cos(f * ((float) Math.PI * 2F)) * 2.0F + 0.5F;
         var coeff = Mth.clamp(Mth.sqrt(f1), 0.0F, 1.0F);
         event.setRed(Math.min(1, (float) (col.x + add) * coeff));
@@ -143,9 +146,9 @@ public class DemesnesRenderer {
         var cam = event.getCamera();
         pose.translate(-cam.getPosition().x(), -cam.getPosition().y(), -cam.getPosition().z());
         var dimensionHash = DiagramManager.getDimensionHash(mc.level);
-        var partialTick = event.getPartialTick();
+        var partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         for (var ritual : ongoingRituals) {
-            ritual.timeRendered += mc.getDeltaFrameTime();
+            ritual.timeRendered += mc.getTimer().getGameTimeDeltaTicks();
             if (dimensionHash != ritual.levelId) continue;
             ritual.render(mc, pose, buffers, partialTick, 1);
         }
@@ -162,7 +165,7 @@ public class DemesnesRenderer {
                 pose.pushPose();
                 pose.translate(pos.getX(), pos.getY(), pos.getZ());
                 BeaconRenderer.renderBeaconBeam(pose, buffers, BEAM_LOCATION_COLORLESS, partialTick * 10, 1,
-                        mc.level.getGameTime() * 10, 0, beam.getValue(), chronoBeamColor, 0.2F, 0.25F);
+                        mc.level.getGameTime() * 10, 0, beam.getValue(), ItemData.argb(chronoBeamColor), 0.2F, 0.25F);
                 pose.popPose();
             }
         }
@@ -170,8 +173,7 @@ public class DemesnesRenderer {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) return;
+    public static void clientTick(ClientTickEvent.Pre event) {
         var player = Minecraft.getInstance().player;
         if (player == null || claimedDemesnes.isEmpty()) return;
         currentCheckIndex = (currentCheckIndex + 1) % claimedDemesnes.size();
@@ -193,14 +195,14 @@ public class DemesnesRenderer {
         if (ritualToRemove != null) ongoingRituals.remove(ritualToRemove);
     }
 
-    public static void handleEvent(DemesnesClientboundMessage message, Supplier<NetworkEvent.Context> ctx) {
+    public static void handleEvent(DemesnesClientboundMessage message, Supplier<PacketContext> ctx) {
         LOGGER.debug("DEMESNE EVENT:" + message.eventType());
         switch (message.eventType()) {
             case START, LOAD_RITUAL -> {
                 for (var ritual : ongoingRituals) {
                     if (ritual.minPos.equals(message.minPos())) return;
                 }
-                ongoingRituals.add(new ClientDemesnesData(message.minPos(), new AABB(message.minPos(), message.maxPos()), message.levelId()));
+                ongoingRituals.add(new ClientDemesnesData(message.minPos(), new AABB(Vec3.atLowerCornerOf(message.minPos()), Vec3.atLowerCornerOf(message.maxPos())), message.levelId()));
             }
             case ABANDON -> removeRitualAt(message.minPos());
             case SUCCEED, LOAD_CLAIMED -> {
@@ -209,7 +211,7 @@ public class DemesnesRenderer {
                     if (ritual.minPos.equals(message.minPos())) return;
                 }
                 var clientData = new ClientDemesnesData(message.minPos(), new AABB( // 1.20.1 demands integer AABBs, keep an eye on this one
-                        message.minPos(), message.maxPos()), message.levelId());
+                        Vec3.atLowerCornerOf(message.minPos()), Vec3.atLowerCornerOf(message.maxPos())), message.levelId());
                 clientData.timeRendered = DemesnesClaimRitual.INTRO_TIME_TICKS * 10;
                 claimedDemesnes.add(clientData);
                 if (Objects.equals(message.playerName(), Minecraft.getInstance().player.getGameProfile().getName())) {

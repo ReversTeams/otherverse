@@ -1,0 +1,27 @@
+{
+  "parent": "otherverse:awakening",
+  "display": {
+    "icon": {
+      "id": "patchouli:guide_book",
+      "components": {
+        "patchouli:book": "otherverse:famulus"
+      }
+    },
+    "title": "Famulus",
+    "description": "Bond yourself to a Familiar.",
+    "frame": "goal"
+  },
+  "criteria": {
+    "c": {
+      "trigger": "otherverse:perform_practice",
+      "conditions": {
+        "practice": "famulus"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

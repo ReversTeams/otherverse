@@ -1,7 +1,13 @@
 package com.shermansplanet.otherverse;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.shermansplanet.otherverse.artifacts.BiomeBrazierBlockEntity;
 import com.shermansplanet.otherverse.binding.BindingManager;
@@ -32,8 +38,7 @@ import com.shermansplanet.otherverse.artifacts.SpawnAltarRenderer;
 import com.shermansplanet.otherverse.ruins.MemorySnareBlockEntity;
 import com.shermansplanet.otherverse.spirits.*;
 import com.shermansplanet.otherverse.spirits.particles.OtherverseParticles;
-import com.shermansplanet.otherverse.sympathy.BloodMendingEnchantment;
-import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.advancements.CriterionTrigger;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.client.renderer.entity.ZombieRenderer;
@@ -54,7 +59,6 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -63,27 +67,24 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
-import net.minecraftforge.common.extensions.IForgeMenuType;
-import net.minecraftforge.common.loot.IGlobalLootModifier;
-import net.minecraftforge.common.loot.LootModifier;
-import net.minecraftforge.event.AddReloadListenerEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegisterEvent;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.common.loot.IGlobalLootModifier;
+import net.neoforged.neoforge.common.loot.LootModifier;
+import net.neoforged.neoforge.event.AddReloadListenerEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.RegisterEvent;
 import org.slf4j.Logger;
 import top.theillusivec4.curios.api.CuriosApi;
 
@@ -102,82 +103,83 @@ public class Otherverse {
 
     private static final DeferredRegister<CreativeModeTab> CREATIVE_TABS = DeferredRegister.create(
             Registries.CREATIVE_MODE_TAB, MODID);
-    public static final RegistryObject<CreativeModeTab> TAB_PRACTICE = CREATIVE_TABS.register("practice", () -> CreativeModeTab.builder()
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB_PRACTICE = CREATIVE_TABS.register("practice", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.otherverse.practice"))
             .icon(() -> OtherverseItems.CHALK.get().getDefaultInstance())
             .build()
     );
-    public static final RegistryObject<CreativeModeTab> TAB_OTHERS = CREATIVE_TABS.register("others", () -> CreativeModeTab.builder()
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB_OTHERS = CREATIVE_TABS.register("others", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.otherverse.others"))
             .icon(() -> OtherverseItems.IDOL.get().getDefaultInstance())
             .build()
     );
-    public static final RegistryObject<CreativeModeTab> TAB_SPIRITS = CREATIVE_TABS.register("spirits", () -> CreativeModeTab.builder()
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> TAB_SPIRITS = CREATIVE_TABS.register("spirits", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.otherverse.spirits"))
             .icon(() -> Spirits.spiritItems.get(Spirits.COLOR_GRAY).get().getDefaultInstance())
             .build()
     );
 
-    private static final DeferredRegister<Codec<? extends IGlobalLootModifier>> GLM = DeferredRegister.create(ForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MODID);
-    private static final RegistryObject<Codec<ContractLootModifier>> CONTRACT_LOOT = GLM.register("contract_loot", ContractLootModifier.CODEC);
+    private static final DeferredRegister<MapCodec<? extends IGlobalLootModifier>> GLM = DeferredRegister.create(NeoForgeRegistries.Keys.GLOBAL_LOOT_MODIFIER_SERIALIZERS, MODID);
+    private static final DeferredHolder<MapCodec<? extends IGlobalLootModifier>, MapCodec<ContractLootModifier>> CONTRACT_LOOT = GLM.register("contract_loot", () -> ContractLootModifier.CODEC);
 
-    private static final DeferredRegister<Enchantment> ENCHANTMENTS = DeferredRegister.create(
-            ForgeRegistries.ENCHANTMENTS, MODID);
-    public static final RegistryObject<Enchantment> BLOOD_MENDING = ENCHANTMENTS.register("blood_mending", BloodMendingEnchantment::new);
+    // Enchantments are data-driven in 1.21: see data/otherverse/enchantment/blood_mending.json
+    public static final ResourceKey<Enchantment> BLOOD_MENDING = ResourceKey.create(Registries.ENCHANTMENT,
+            ResourceLocation.fromNamespaceAndPath(MODID, "blood_mending"));
 
-    private static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(
-            ForgeRegistries.SOUND_EVENTS, MODID);
-    public static final RegistryObject<SoundEvent> IMPLEMENT_RITUAL = SOUND_EVENTS.register("implement",
+    private static final DeferredRegister<CriterionTrigger<?>> TRIGGERS = DeferredRegister.create(Registries.TRIGGER_TYPE, MODID);
+    private static final DeferredHolder<CriterionTrigger<?>, PracticeTrigger> PRACTICE_TRIGGER = TRIGGERS.register("perform_practice", () -> ADVANCEMENTS);
+
+    private static final DeferredRegister<SoundEvent> SOUND_EVENTS = DeferredRegister.create(Registries.SOUND_EVENT, MODID);
+    public static final DeferredHolder<SoundEvent, SoundEvent> IMPLEMENT_RITUAL = SOUND_EVENTS.register("implement",
             () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "implement")));
 
-    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(
-            ForgeRegistries.ENTITY_TYPES, MODID);
+    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MODID);
 
-    public static final RegistryObject<EntityType<EchoEntity>> ENTITY_ECHO = ENTITIES.register("echo",
+    public static final DeferredHolder<EntityType<?>, EntityType<EchoEntity>> ENTITY_ECHO = ENTITIES.register("echo",
             () -> EntityType.Builder.<EchoEntity>of(EchoEntity::new, MobCategory.MISC)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "echo"))));
 
-    public static final RegistryObject<EntityType<TyphloticShark>> TYPHLOTIC_SHARK = ENTITIES.register("typhlotic_shark",
+    public static final DeferredHolder<EntityType<?>, EntityType<TyphloticShark>> TYPHLOTIC_SHARK = ENTITIES.register("typhlotic_shark",
             () -> EntityType.Builder.of(TyphloticShark::new, MobCategory.MONSTER)
                     .immuneTo(Blocks.POWDER_SNOW).sized(0.9F, 0.5F).clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "typhlotic_shark"))));
 
-    public static final RegistryObject<EntityType<TyphloticJellyfish>> TYPHLOTIC_JELLYFISH = ENTITIES.register("typhlotic_jellyfish",
+    public static final DeferredHolder<EntityType<?>, EntityType<TyphloticJellyfish>> TYPHLOTIC_JELLYFISH = ENTITIES.register("typhlotic_jellyfish",
             () -> EntityType.Builder.of(TyphloticJellyfish::new, MobCategory.MONSTER)
                     .sized(1.5F, 1F).clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "typhlotic_jellyfish"))));
 
-    public static final RegistryObject<EntityType<TyphloticZombie>> TYPHLOTIC_ZOMBIE = ENTITIES.register("typhlotic_zombie",
+    public static final DeferredHolder<EntityType<?>, EntityType<TyphloticZombie>> TYPHLOTIC_ZOMBIE = ENTITIES.register("typhlotic_zombie",
             () -> EntityType.Builder.of(TyphloticZombie::new, MobCategory.MONSTER)
                     .sized(0.6F, 1.95F).clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "typhlotic_zombie"))));
 
-    public static final RegistryObject<EntityType<Snuffer>> SNUFFER = ENTITIES.register("snuffer",
+    public static final DeferredHolder<EntityType<?>, EntityType<Snuffer>> SNUFFER = ENTITIES.register("snuffer",
             () -> EntityType.Builder.of(Snuffer::new, MobCategory.MONSTER)
                     .sized(1.9F, 1.75F).fireImmune().clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "snuffer"))));
 
-    public static final RegistryObject<EntityType<Guest>> GUEST = ENTITIES.register("guest",
+    public static final DeferredHolder<EntityType<?>, EntityType<Guest>> GUEST = ENTITIES.register("guest",
             () -> EntityType.Builder.of(Guest::new, MobCategory.MONSTER)
                     .sized(0.6F, 2.9F).clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "guest"))));
 
-    public static final RegistryObject<EntityType<Buzzed>> BUZZED = ENTITIES.register("buzzed",
+    public static final DeferredHolder<EntityType<?>, EntityType<Buzzed>> BUZZED = ENTITIES.register("buzzed",
             () -> EntityType.Builder.of(Buzzed::new, MobCategory.MONSTER)
                     .sized(0.7F, 0.6F).clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "buzzed"))));
 
-    public static final RegistryObject<EntityType<Fury>> FURY = ENTITIES.register("fury",
+    public static final DeferredHolder<EntityType<?>, EntityType<Fury>> FURY = ENTITIES.register("fury",
             () -> EntityType.Builder.of(Fury::new, MobCategory.MONSTER)
                     .fireImmune().sized(0.6F, 1.8F).clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "fury"))));
 
-    public static final RegistryObject<EntityType<Banshee>> BANSHEE = ENTITIES.register("banshee",
+    public static final DeferredHolder<EntityType<?>, EntityType<Banshee>> BANSHEE = ENTITIES.register("banshee",
             () -> EntityType.Builder.of(Banshee::new, MobCategory.MONSTER)
                     .sized(0.9F, 0.5F).clientTrackingRange(8)
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "banshee"))));
 
-    public static final RegistryObject<EntityType<ThrownTNT>> ENTITY_THROWN_TNT = ENTITIES.register("thrown_tnt",
+    public static final DeferredHolder<EntityType<?>, EntityType<ThrownTNT>> ENTITY_THROWN_TNT = ENTITIES.register("thrown_tnt",
             () -> EntityType.Builder.<ThrownTNT>of(ThrownTNT::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F)
                     .clientTrackingRange(4)
@@ -185,93 +187,95 @@ public class Otherverse {
                     .build(String.valueOf(ResourceLocation.fromNamespaceAndPath(MODID, "thrown_tnt"))));
 
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
-            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MODID);
-    public static final RegistryObject<BlockEntityType<ChalkCircle>> CHALK_CIRCLE =
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MODID);
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ChalkCircle>> CHALK_CIRCLE =
             BLOCK_ENTITIES.register("chalk_circle",
                     () -> BlockEntityType.Builder.of(ChalkCircle::new, OtherverseBlocks.CHALK_LINE.get()).build(null));
-    public static final RegistryObject<BlockEntityType<SpawnAltarBlockEntity>> SPAWN_ALTAR_ENTITY =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<SpawnAltarBlockEntity>> SPAWN_ALTAR_ENTITY =
             BLOCK_ENTITIES.register("spawn_altar",
                     () -> BlockEntityType.Builder.of(SpawnAltarBlockEntity::new, OtherverseBlocks.SPAWN_ALTAR.get()).build(null));
-    public static final RegistryObject<BlockEntityType<BiomeBrazierBlockEntity>> BIOME_BRAZIER_ENTITY =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<BiomeBrazierBlockEntity>> BIOME_BRAZIER_ENTITY =
             BLOCK_ENTITIES.register("biome_brazier",
                     () -> BlockEntityType.Builder.of(BiomeBrazierBlockEntity::new, OtherverseBlocks.BIOME_BRAZIER.get()).build(null));
-    public static final RegistryObject<BlockEntityType<DemesnesBeacon>> DEMESNES_BEACON_ENTITY =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DemesnesBeacon>> DEMESNES_BEACON_ENTITY =
             BLOCK_ENTITIES.register("demesnes_beacon",
                     () -> BlockEntityType.Builder.of(DemesnesBeacon::new, OtherverseBlocks.DEMESNE_BEACON.get()).build(null));
-    public static final RegistryObject<BlockEntityType<DemesnesPortal>> DEMESNES_PORTAL_ENTITY =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<DemesnesPortal>> DEMESNES_PORTAL_ENTITY =
             BLOCK_ENTITIES.register("demesnes_portal",
                     () -> BlockEntityType.Builder.of(DemesnesPortal::new, OtherverseBlocks.DEMESNE_PORTAL.get()).build(null));
-    public static final RegistryObject<BlockEntityType<MemorySnareBlockEntity>> MEMORY_SNARE_ENTITY =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MemorySnareBlockEntity>> MEMORY_SNARE_ENTITY =
             BLOCK_ENTITIES.register("memory_snare",
                     () -> BlockEntityType.Builder.of(MemorySnareBlockEntity::new, OtherverseBlocks.MEMORY_SNARE.get()).build(null));
 
-    private static final DeferredRegister<RecipeType<?>> RECIPE_TYPES = DeferredRegister.create(
-            ForgeRegistries.RECIPE_TYPES, MODID);
-    public static final RegistryObject<SimpleRecipeType<SpiritExtractionRecipe>> SPIRIT_EXTRACTION = RECIPE_TYPES
+    private static final DeferredRegister<RecipeType<?>> RECIPE_TYPES = DeferredRegister.create(Registries.RECIPE_TYPE, MODID);
+    public static final DeferredHolder<RecipeType<?>, SimpleRecipeType<SpiritExtractionRecipe>> SPIRIT_EXTRACTION = RECIPE_TYPES
             .register("spirit_extraction", () -> new SimpleRecipeType<>(MODID + ":spirit_extraction"));
-    public static final RegistryObject<SimpleRecipeType<BindingRecipe>> BINDING = RECIPE_TYPES
+    public static final DeferredHolder<RecipeType<?>, SimpleRecipeType<BindingRecipe>> BINDING = RECIPE_TYPES
             .register("binding", () -> new SimpleRecipeType<>(MODID + ":binding"));
-    public static final RegistryObject<SimpleRecipeType<TransfusionRecipe>> TRANSFUSION = RECIPE_TYPES
+    public static final DeferredHolder<RecipeType<?>, SimpleRecipeType<TransfusionRecipe>> TRANSFUSION = RECIPE_TYPES
             .register("transfusion", () -> new SimpleRecipeType<>(MODID + ":transfusion"));
-    public static final RegistryObject<SimpleRecipeType<BiomeCodeRecipe>> BIOME_CODE = RECIPE_TYPES
+    public static final DeferredHolder<RecipeType<?>, SimpleRecipeType<BiomeCodeRecipe>> BIOME_CODE = RECIPE_TYPES
             .register("biome_code", () -> new SimpleRecipeType<>(MODID + ":biome_code"));
 
     public static final DeferredRegister<MenuType<?>> MENU_TYPES =
-            DeferredRegister.create(ForgeRegistries.MENU_TYPES, MODID);
-    public static final RegistryObject<MenuType<DemesnesClaimMenu>> DEMESNES_CLAIM_MENU =
+            DeferredRegister.create(Registries.MENU, MODID);
+    public static final DeferredHolder<MenuType<?>, MenuType<DemesnesClaimMenu>> DEMESNES_CLAIM_MENU =
             MENU_TYPES.register("demesnes_claim_menu",
-                    () -> IForgeMenuType.create(DemesnesClaimMenu::new));
-    public static final RegistryObject<MenuType<DemesnesMenu>> DEMESNES_MENU =
+                    () -> IMenuTypeExtension.create(DemesnesClaimMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<DemesnesMenu>> DEMESNES_MENU =
             MENU_TYPES.register("demesnes_menu",
-                    () -> IForgeMenuType.create(DemesnesMenu::new));
-    public static final RegistryObject<MenuType<ChalkCircleMenu>> CHALK_CIRCLE_MENU =
+                    () -> IMenuTypeExtension.create(DemesnesMenu::new));
+    public static final DeferredHolder<MenuType<?>, MenuType<ChalkCircleMenu>> CHALK_CIRCLE_MENU =
             MENU_TYPES.register("chalk_circle_menu",
-                    () -> IForgeMenuType.create(ChalkCircleMenu::new));
+                    () -> IMenuTypeExtension.create(ChalkCircleMenu::new));
 
-    public Otherverse(FMLJavaModLoadingContext context) {
-        IEventBus modEventBus = context.getModEventBus();
+    public Otherverse(IEventBus modEventBus, ModContainer container) {
         ENTITIES.register(modEventBus);
         OtherverseBlocks.BLOCKS.register(modEventBus);
         for (SpiritType st : Spirits.allSpiritTypes) {
             if (st == Spirits.EMPTY) continue;
-            RegistryObject<Item> item = OtherverseItems.ITEMS.register(st.GetResourceLocation(),
+            DeferredHolder<Item, Item> item = OtherverseItems.ITEMS.register(st.GetResourceLocation(),
                     () -> new SpiritItem(st, new Item.Properties()));
             Spirits.spiritItems.put(st, item);
         }
+        OtherverseItems.ARMOR_MATERIALS.register(modEventBus);
         OtherverseItems.ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);
         SOUND_EVENTS.register(modEventBus);
         RECIPE_TYPES.register(modEventBus);
         MENU_TYPES.register(modEventBus);
         CREATIVE_TABS.register(modEventBus);
-        ENCHANTMENTS.register(modEventBus);
+        TRIGGERS.register(modEventBus);
+        OtherverseAttachments.ATTACHMENTS.register(modEventBus);
         GLM.register(modEventBus);
         OtherverseFeatureGen.FEATURES.register(modEventBus);
-        bind(context, Registries.PARTICLE_TYPE, OtherverseParticles::registerParticles);
+        bind(modEventBus, Registries.PARTICLE_TYPE, OtherverseParticles::registerParticles);
 
         OtherversePotions.EFFECTS.register(modEventBus);
         OtherversePotions.POTIONS.register(modEventBus);
 
         modEventBus.addListener(this::onSetup);
 
-        IEventBus forgeEventBus = MinecraftForge.EVENT_BUS;
+        IEventBus forgeEventBus = NeoForge.EVENT_BUS;
         forgeEventBus.register(BindingManager.class);
         forgeEventBus.addListener(this::addReloadListeners);
 
-        OtherversePacketHandler.register();
+        modEventBus.addListener(OtherversePacketHandler::register);
+        modEventBus.addListener(Caps::register);
+        forgeEventBus.addListener(this::registerBrewing);
 
         CuriosApi.registerCurioPredicate(ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "implement_predicate"),
                 (slotResult) -> ImplementManager.isImplement(slotResult.stack()));
 
-        context.registerConfig(ModConfig.Type.COMMON, OtherverseConfig.SPEC, Otherverse.MODID + ".toml");
+        container.registerConfig(ModConfig.Type.COMMON, OtherverseConfig.SPEC, Otherverse.MODID + ".toml");
     }
 
     public static ChunkPos chunkAt(BlockPos pos) {
         return new ChunkPos(Mth.floor(pos.getX() / 16f), Mth.floor(pos.getZ() / 16f));
     }
 
-    private static <T> void bind(FMLJavaModLoadingContext ctx, ResourceKey<Registry<T>> registry, Consumer<BiConsumer<T, ResourceLocation>> source) {
-        ctx.getModEventBus().addListener((RegisterEvent event) -> {
+    private static <T> void bind(IEventBus modBus, ResourceKey<Registry<T>> registry, Consumer<BiConsumer<T, ResourceLocation>> source) {
+        modBus.addListener((RegisterEvent event) -> {
             if (registry.equals(event.getRegistryKey())) {
                 source.accept((t, rl) -> event.register(registry, rl, () -> t));
             }
@@ -283,6 +287,7 @@ public class Otherverse {
     }
 
     public void addReloadListeners(AddReloadListenerEvent event) {
+        PRACTICE_JSON_MANAGER.registryAccess = event.getRegistryAccess();
         event.addListener(PRACTICE_JSON_MANAGER);
         event.addListener(LOOT_HELPER);
         MobSpawnAnalyzer.addListeners(event);
@@ -290,38 +295,28 @@ public class Otherverse {
 
     public static String fromItem(ItemStack s) {
         if (s.is(OtherverseItems.IDOL.get())) {
-            return "entity." + ForgeRegistries.ENTITY_TYPES.getKey(IdolItem.getType(s)).toString();
+            return "entity." + BuiltInRegistries.ENTITY_TYPE.getKey(IdolItem.getType(s)).toString();
         }
-        return "item." + ForgeRegistries.ITEMS.getKey(s.getItem()).toString();
+        return "item." + BuiltInRegistries.ITEM.getKey(s.getItem()).toString();
     }
 
     public static ItemStack toItem(String s) {
         if (s.startsWith("entity")) {
-            return MobBindingInfluenceUtils.getIdol(ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.parse(s.substring(7))));
+            return MobBindingInfluenceUtils.getIdol(BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(s.substring(7))));
         } else {
-            return ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(s.substring(5))).getDefaultInstance();
+            return BuiltInRegistries.ITEM.get(ResourceLocation.parse(s.substring(5))).getDefaultInstance();
         }
     }
 
     public void onSetup(FMLCommonSetupEvent event) {
-        event.enqueueWork(() -> {
-            CriteriaTriggers.register(Otherverse.ADVANCEMENTS);
-        });
-        event.enqueueWork(() -> {
-            BrewingRecipeRegistry.addRecipe(
-                    Ingredient.of(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD)),
-                    Ingredient.of(Items.SLIME_BALL),
-                    PotionUtils.setPotion(new ItemStack(Items.POTION), OtherversePotions.WATER_RESISTANCE_POTION.get())
-            );
-            BrewingRecipeRegistry.addRecipe(
-                    Ingredient.of(PotionUtils.setPotion(new ItemStack(Items.POTION), OtherversePotions.WATER_RESISTANCE_POTION.get())),
-                    Ingredient.of(Items.REDSTONE),
-                    PotionUtils.setPotion(new ItemStack(Items.POTION), OtherversePotions.LONG_WATER_RESISTANCE_POTION.get())
-            );
-        });
     }
 
-    @Mod.EventBusSubscriber(modid = MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+    public void registerBrewing(RegisterBrewingRecipesEvent event) {
+        event.getBuilder().addMix(Potions.AWKWARD, Items.SLIME_BALL, OtherversePotions.WATER_RESISTANCE_POTION);
+        event.getBuilder().addMix(OtherversePotions.WATER_RESISTANCE_POTION, Items.REDSTONE, OtherversePotions.LONG_WATER_RESISTANCE_POTION);
+    }
+
+    @EventBusSubscriber(modid = MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
     public static class ForgeEvents {
         @SubscribeEvent
         public static void onClientJoin(ClientPlayerNetworkEvent.LoggingIn event) {
@@ -340,7 +335,7 @@ public class Otherverse {
         }*/
     }
 
-    @Mod.EventBusSubscriber(modid = MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
+    @EventBusSubscriber(modid = MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
     public static class ModEvents {
 
         @SubscribeEvent
@@ -369,8 +364,8 @@ public class Otherverse {
         }
 
         @SubscribeEvent
-        public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-            event.registerBelowAll("practitioner_sight", SightOverlay.instance);
+        public static void registerOverlays(RegisterGuiLayersEvent event) {
+            event.registerBelowAll(ResourceLocation.fromNamespaceAndPath(MODID, "practitioner_sight"), SightOverlay.instance);
         }
     }
 }

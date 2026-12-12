@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.spirits;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.familiar.FamiliarManager;
 import com.shermansplanet.otherverse.registries.OtherverseItems;
@@ -21,7 +22,7 @@ public class SpiritItem extends Item {
 
     @Override
     public String getDescriptionId(ItemStack stack) {
-        return stack.hasTag() && stack.getTag().contains("linked_position_x") ? OtherverseItems.SPIRIT_TABLET.get().getDescriptionId() : this.getDescriptionId();
+        return ItemData.hasTag(stack) && ItemData.getTag(stack).contains("linked_position_x") ? OtherverseItems.SPIRIT_TABLET.get().getDescriptionId() : this.getDescriptionId();
     }
 
     @Override
@@ -35,7 +36,7 @@ public class SpiritItem extends Item {
         if (!player.isCreative()) {
             return InteractionResultHolder.fail(item);
         }
-        var tag = item.getOrCreateTag();
+        var tag = ItemData.getOrCreateTag(item);
         HallowHelper.addFakeEnchantment(tag);
         var hallowTag = new CompoundTag();
         hallowTag.putInt("capacity", 999);

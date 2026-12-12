@@ -1,5 +1,9 @@
 package com.shermansplanet.otherverse.diagrams;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 
@@ -20,18 +24,16 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
-import net.minecraftforge.event.TickEvent.Phase;
-import net.minecraftforge.event.TickEvent.ServerTickEvent;
-import net.minecraftforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class SelfManager {
 
-    private static final UUID selfModifierId = UUID.fromString("4fc847e9-c431-486a-9f05-3bb7fc825fcb");
+    private static final ResourceLocation selfModifierId = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "spent_self");
 
     private static boolean wasDay = true;
 
@@ -41,7 +43,7 @@ public class SelfManager {
         LOGGER.debug("Changing Self by " + selfDelta);
         AttributeInstance healthAttribute = le.getAttribute(Attributes.MAX_HEALTH);
         AttributeModifier prevMod = healthAttribute.getModifier(selfModifierId);
-        double prevCoeff = prevMod == null ? 1 : (prevMod.getAmount() + 1);
+        double prevCoeff = prevMod == null ? 1 : (prevMod.amount() + 1);
         if (prevCoeff == 1 && selfDelta > 0) {
             return false;
         }
@@ -56,7 +58,7 @@ public class SelfManager {
             return true;
         }
         healthAttribute.addPermanentModifier(
-                new AttributeModifier(selfModifierId, "Spent Self", newCoeff - 1, Operation.MULTIPLY_TOTAL));
+                new AttributeModifier(selfModifierId, newCoeff - 1, Operation.ADD_MULTIPLIED_TOTAL));
 
         if (selfDelta < 0) {
             le.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, selfDelta * -240, 0, false, false, true));
@@ -79,7 +81,7 @@ public class SelfManager {
     @SubscribeEvent
     public static void onAdvancement(AdvancementEarnEvent event) {
         Player player = event.getEntity();
-        var display = event.getAdvancement().getDisplay();
+        var display = event.getAdvancement().value().display().orElse(null);
         if (player.level().isClientSide() || display == null || display.isHidden()) {
             return;
         }
@@ -89,10 +91,8 @@ public class SelfManager {
     }
 
     @SubscribeEvent
-    public static void tick(ServerTickEvent event) {
-        if (event.phase == Phase.START) {
-            return;
-        }
+    public static void tick(ServerTickEvent.Post event) {
+        
 
         boolean isNowDay = Otherverse.isDay(event.getServer().overworld());
         if (isNowDay == wasDay) return;
@@ -116,7 +116,7 @@ public class SelfManager {
     public static float getSelfCoeff(LivingEntity target) {
         var coeff = 1f;
         for (var armor : target.getArmorSlots()) {
-            if (armor.getItem() instanceof ArmorItem a && a.getMaterial() == OtherverseItems.OtherverseArmorMaterials.RUINS)
+            if (armor.getItem() instanceof ArmorItem a && a.getMaterial().value() == OtherverseItems.RUINS_MATERIAL.get())
                 coeff -= 0.25f;
         }
         return coeff;

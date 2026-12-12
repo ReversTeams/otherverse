@@ -1,7 +1,7 @@
 {
     "name": "Zombie/Zombie desséché",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'zombie'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'zombie'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

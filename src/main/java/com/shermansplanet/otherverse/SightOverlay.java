@@ -11,14 +11,14 @@ import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.client.gui.overlay.IGuiOverlay;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.LayeredDraw;
 import org.joml.Quaternionf;
 import org.slf4j.Logger;
 
-public class SightOverlay implements IGuiOverlay {
+public class SightOverlay implements LayeredDraw.Layer {
 
     private static final Logger LOGGER = LogUtils.getLogger();
     private static final ResourceLocation SIGHT_LOCATION = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "textures/overlay/sight.png");
@@ -30,8 +30,11 @@ public class SightOverlay implements IGuiOverlay {
     private float opacity = 0f;
 
     @Override
-    public void render(ForgeGui gui, GuiGraphics guiGraphics, float partialTick, int screenWidth, int screenHeight) {
-        var dt = Minecraft.getInstance().getDeltaFrameTime() / 8f;
+    public void render(GuiGraphics guiGraphics, DeltaTracker deltaTracker) {
+        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
+        int screenWidth = guiGraphics.guiWidth();
+        int screenHeight = guiGraphics.guiHeight();
+        var dt = deltaTracker.getGameTimeDeltaTicks() / 8f;
         opacity = Mth.clamp(opacity + (SightManager.shouldRenderSight() ? dt : -dt), 0, 1);
         if (opacity == 0) return;
         var poseStack = guiGraphics.pose();
@@ -51,7 +54,7 @@ public class SightOverlay implements IGuiOverlay {
         guiGraphics.blit(SIGHT_LOCATION, 0, 0, 0, 0, 256, 256);
         poseStack.popPose();
         if (!SightManager.shouldRenderSight()) return;
-        SpiritAmountRenderer.renderLabels(gui, guiGraphics, partialTick, screenWidth, screenHeight, intColor);
+        SpiritAmountRenderer.renderLabels(guiGraphics, partialTick, screenWidth, screenHeight, intColor);
     }
 
     public void recalculateColor() {

@@ -1,7 +1,7 @@
 {
     "name": "Pour aller plus loin",
     "sortnum": 10,
-    "icon": "patchouli:guide_book{'patchouli:book':'otherverse:shamanism'}",
+    "icon": "patchouli:guide_book[minecraft:custom_data={'patchouli:book':'otherverse:shamanism'}]",
     "category": "otherverse:spirits",
     "pages": [
         {

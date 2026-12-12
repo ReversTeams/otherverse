@@ -15,9 +15,9 @@ import com.shermansplanet.otherverse.sympathy.SympathyUpdateMessage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.network.NetworkEvent.Context;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import com.shermansplanet.otherverse.net.PacketContext;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
@@ -31,7 +31,7 @@ public class OtherverseClientPacketHandler {
 
     public static HashMap<Integer, ArrayList<BindingUpdateMessage>> waitingMessages = new HashMap<>();
 
-    public static void handleBindingPacket(BindingUpdateMessage bindingUpdateMessage, Supplier<Context> ctx) {
+    public static void handleBindingPacket(BindingUpdateMessage bindingUpdateMessage, Supplier<PacketContext> ctx) {
         TransientDiagramData data = DiagramManager.getOrCreateLevelData(bindingUpdateMessage.levelValue, true);
         if (data.level != null && data.level.getEntity(bindingUpdateMessage.mobId) instanceof LivingEntity le) {
             BindingRenderer.updateBinding(le, bindingUpdateMessage);
@@ -57,7 +57,7 @@ public class OtherverseClientPacketHandler {
         }
     }
 
-    public static void handleHallowPacket(HallowUpdateMessage hallowUpdateMessage, Supplier<Context> ctx) {
+    public static void handleHallowPacket(HallowUpdateMessage hallowUpdateMessage, Supplier<PacketContext> ctx) {
         TransientDiagramData data = DiagramManager.getOrCreateLevelData(hallowUpdateMessage.levelValue, true);
         if (hallowUpdateMessage.tag == null) {
             data.removePlacedItemTag(hallowUpdateMessage.position);
@@ -66,24 +66,24 @@ public class OtherverseClientPacketHandler {
         }
     }
 
-    public static void syncPracticeData(SyncPracticeDataMessage msg, Supplier<Context> ctx) {
-        Minecraft.getInstance().player.getCapability(ImplementManager.PRACTICE_HANDLER).ifPresent(practice -> {
-            practice.deserializeNBT(msg.nbt);
+    public static void syncPracticeData(SyncPracticeDataMessage msg, Supplier<PacketContext> ctx) {
+        OtherverseAttachments.practice(Minecraft.getInstance().player).ifPresent(practice -> {
+            practice.deserializeNBT(Minecraft.getInstance().player.registryAccess(), msg.nbt);
         });
     }
 
-    public static void handleSympathyPacket(SympathyUpdateMessage message, Supplier<Context> ctx) {
+    public static void handleSympathyPacket(SympathyUpdateMessage message, Supplier<PacketContext> ctx) {
         TransientDiagramData data = DiagramManager.getOrCreateLevelData(message.levelValue, true);
         data.putSympathyPosition(message.key, message.position);
     }
 
-    public static void handleOverflow(OverflowMessage msg, Supplier<Context> ctx) {
+    public static void handleOverflow(OverflowMessage msg, Supplier<PacketContext> ctx) {
         var level = Minecraft.getInstance().level;
         if (level == null || DiagramManager.getDimensionHash(level) != msg.dimension()) return;
         ShrineHelper.onOverdrawOrOverflow(level, msg.focusPos(), msg.spiritType(), msg.amount(), msg.overdraw(), false);
     }
 
-    public static void chronomancy(Chronomancy.ChronomancyMessage msg, Supplier<Context> ctx) {
+    public static void chronomancy(Chronomancy.ChronomancyMessage msg, Supplier<PacketContext> ctx) {
         var entity = Minecraft.getInstance().level.getEntity(msg.entityId());
         if (entity == null) return;
         if (msg.shouldTick()) {

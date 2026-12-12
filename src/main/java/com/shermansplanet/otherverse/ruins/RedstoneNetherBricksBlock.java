@@ -15,7 +15,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class RedstoneNetherBricksBlock extends PressurePlateBlock {
     public RedstoneNetherBricksBlock(Properties p_273571_) {
-        super(Sensitivity.EVERYTHING, p_273571_, BlockSetType.STONE);
+        super(BlockSetType.STONE, p_273571_);
     }
 
     protected static final VoxelShape PRESSED_AABB = Block.box(0.0D, 0.0D, 0.0D, 16.0D, 14.0D, 16.0D);

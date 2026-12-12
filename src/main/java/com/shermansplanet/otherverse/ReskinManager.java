@@ -1,5 +1,8 @@
 package com.shermansplanet.otherverse;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.familiar.ITextureSetter;
 import com.shermansplanet.otherverse.familiar.MobRetexturer;
@@ -8,15 +11,14 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class ReskinManager {
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -41,8 +43,7 @@ public class ReskinManager {
     }
 
     @SubscribeEvent
-    public static void clientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase == TickEvent.Phase.END) return;
+    public static void clientTick(ClientTickEvent.Pre event) {
         var lvl = Minecraft.getInstance().level;
         if (lvl == null) return;
         for (var player : lvl.players()) {
@@ -91,7 +92,7 @@ public class ReskinManager {
 
     public static boolean reskinMob(LivingEntity le, String spiritType) {
         var originalTexture = Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(le).getTextureLocation(le);
-        //ResourceLocation actualPath = new ResourceLocation(originalTexture.getNamespace(), "textures/" + originalTexture.getPath() + ".png");
+        //ResourceLocation actualPath = ResourceLocation.parse(originalTexture.getNamespace(), "textures/" + originalTexture.getPath() + ".png");
         try {
             var newTexture = mobSkinCache.computeIfAbsent(originalTexture, x -> new HashMap<>())
                     .computeIfAbsent(spiritType, x -> MobRetexturer.retextureMob(originalTexture, spiritType));

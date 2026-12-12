@@ -1,4 +1,7 @@
 package com.shermansplanet.otherverse.binding;
+import net.minecraft.core.Holder;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -30,7 +33,6 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.FlowerBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -45,7 +47,7 @@ public class MobTransfusions {
         transfusionShortcuts.clear();
         transfusionShortcuts.put("!flowers", new ArrayList<>());
         transfusionShortcuts.put("!doors", new ArrayList<>());
-        for (Item item : ForgeRegistries.ITEMS) {
+        for (Item item : BuiltInRegistries.ITEM) {
             if (item.getDefaultInstance().is(ItemTags.FLOWERS)) {
                 transfusionShortcuts.get("!flowers").add(new ItemOrEntityType(item));
             }
@@ -160,15 +162,15 @@ public class MobTransfusions {
         if (s.startsWith("entity.")) {
             var parts = s.split("\\.");
             var rl = ResourceLocation.fromNamespaceAndPath(parts[1], parts[2]);
-            if (!ForgeRegistries.ENTITY_TYPES.containsKey(rl)) return List.of();
-            return List.of(new ItemOrEntityType(ForgeRegistries.ENTITY_TYPES.getValue(rl)));
+            if (!BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) return List.of();
+            return List.of(new ItemOrEntityType(BuiltInRegistries.ENTITY_TYPE.get(rl)));
         }
         if (transfusionShortcuts.containsKey(s)) {
             return transfusionShortcuts.get(s);
         }
         var key = ResourceLocation.parse(s);
-        if (!ForgeRegistries.ITEMS.containsKey(key)) return List.of();
-        return List.of(new ItemOrEntityType(ForgeRegistries.ITEMS.getValue(key)));
+        if (!BuiltInRegistries.ITEM.containsKey(key)) return List.of();
+        return List.of(new ItemOrEntityType(BuiltInRegistries.ITEM.get(key)));
     }
 
     public static void processOther(EntityType<? extends LivingEntity> other, JsonObject practice) {
@@ -177,9 +179,9 @@ public class MobTransfusions {
                 JsonObject transfusion = transfusionElement.getAsJsonObject();
                 for (var item : getItemOrShortcut(transfusion.get("input").getAsString())) {
                     var loc = ResourceLocation.parse(transfusion.get("output").getAsString());
-                    if (!ForgeRegistries.ITEMS.containsKey(loc)) continue;
+                    if (!BuiltInRegistries.ITEM.containsKey(loc)) continue;
                     register(other, item.item,
-                            ForgeRegistries.ITEMS.getValue(loc).getDefaultInstance(),
+                            BuiltInRegistries.ITEM.get(loc).getDefaultInstance(),
                             transfusion.get("health").getAsInt(),
                             false
                     );
@@ -192,10 +194,8 @@ public class MobTransfusions {
         return BindingOrFleshbinding.canBeBinding(circle) && tryFeedFromMob(new BindingOrFleshbinding(circle), circle.getPos(), diagram);
     }
 
-    public static ItemStack GetEnchantedBook(Enchantment enchantment, int level) {
-        ItemStack book = Items.ENCHANTED_BOOK.getDefaultInstance();
-        EnchantedBookItem.addEnchantment(book, new EnchantmentInstance(enchantment, level));
-        return book;
+    public static ItemStack GetEnchantedBook(Holder<Enchantment> enchantment, int level) {
+        return EnchantedBookItem.createForEnchantment(new EnchantmentInstance(enchantment, level));
     }
 
     public static void onStartLoadingJson() {
@@ -312,10 +312,10 @@ public class MobTransfusions {
     public static boolean tryFeed(ServerLevel level, IFocus sourceFocus, Diagram diagram) {
         Item item = sourceFocus.getItem().getItem();
         SpiritType spiritType = null;
-        if (sourceFocus.getItem().hasTag()) {
-            var tag = sourceFocus.getItem().getTag();
+        if (ItemData.hasTag(sourceFocus.getItem())) {
+            var tag = ItemData.getTag(sourceFocus.getItem());
             var isTablet = tag.contains("linked_position_x");
-            if (isTablet || sourceFocus.getItem().getTag().contains("hallow")) {
+            if (isTablet || ItemData.getTag(sourceFocus.getItem()).contains("hallow")) {
                 spiritType = Spirits.spiritsByLabel.get(isTablet ? tag.getString("spirit_type") : tag.getCompound("hallow").getString("spirit_type"));
                 if (spiritType == null || spiritType == Spirits.EMPTY) {
                     LOGGER.error("HALLOW WITHOUT SPIRIT TYPE");

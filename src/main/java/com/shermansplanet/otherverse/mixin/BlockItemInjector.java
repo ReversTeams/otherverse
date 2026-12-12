@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.mixin;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.registries.OtherverseItems;
 import net.minecraft.advancements.CriteriaTriggers;
@@ -105,8 +106,8 @@ public class BlockItemInjector {
     }
 
     private void specialShrink(ItemStack itemstack) {
-        if (itemstack.hasTag() && itemstack.getTag().contains("implement_max_uses")) {
-            var tag = itemstack.getTag();
+        if (ItemData.hasTag(itemstack) && ItemData.getTag(itemstack).contains("implement_max_uses")) {
+            var tag = ItemData.getTag(itemstack);
             var newAmount = tag.getInt("implement_remaining_uses") - 1;
             tag.putInt("implement_remaining_uses", newAmount);
             if (newAmount <= 0) {

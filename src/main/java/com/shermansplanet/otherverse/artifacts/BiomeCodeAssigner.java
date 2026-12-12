@@ -30,7 +30,7 @@ public class BiomeCodeAssigner {
                 if (paredSpirits.contains(spirit)) continue;
                 paredSpirits.add(spirit);
             }
-            rawMapping.add(new Pair<>(registry.getKey(biome.get()), paredSpirits));
+            rawMapping.add(new Pair<>(registry.getKey(biome.value()), paredSpirits));
         }
         rawMapping.sort(Comparator.comparing(Pair::getFirst));
         rawMapping.sort(Comparator.comparingInt((Pair<ResourceLocation, List<SpiritType>> a) -> a.getSecond().size()));

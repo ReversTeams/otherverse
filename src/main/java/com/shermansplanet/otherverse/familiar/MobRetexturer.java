@@ -184,7 +184,7 @@ public class MobRetexturer {
         if (playerTexture == null) return null;
         try {
             var playerPalettes = new Palette(Collections.singleton(playerTexture));
-            paletteCache.put(player.getSkinTextureLocation(), playerPalettes);
+            paletteCache.put(player.getSkin().texture(), playerPalettes);
             return MakeTexture(playerTexture, playerPalettes, mobPalette);
         } finally {
             // images borrowed from an HttpTexture are owned by it; ones we loaded ourselves need closing
@@ -193,7 +193,7 @@ public class MobRetexturer {
     }
 
     private static boolean isOwnedByHttpTexture(AbstractClientPlayer player, NativeImage image) {
-        var texture = Minecraft.getInstance().getTextureManager().getTexture(player.getSkinTextureLocation(), MissingTextureAtlasSprite.getTexture());
+        var texture = Minecraft.getInstance().getTextureManager().getTexture(player.getSkin().texture(), MissingTextureAtlasSprite.getTexture());
         return texture instanceof HttpTexture tex && ((ITextureGetter) tex).getTexture() == image;
     }
 
@@ -229,7 +229,7 @@ public class MobRetexturer {
     }
 
     private static NativeImage getPlayerTexture(AbstractClientPlayer player) {
-        var skinLoc = player.getSkinTextureLocation();
+        var skinLoc = player.getSkin().texture();
         System.out.println("GETTING PLAYER SKIN FOR " + player.getGameProfile().getName() + ": " + skinLoc);
         var ni = getNativeImage(skinLoc);
         if (ni != null) return ni;
@@ -246,13 +246,13 @@ public class MobRetexturer {
     }
 
     public static Palette getPlayerPalette(AbstractClientPlayer player) {
-        if (paletteCache.containsKey(player.getSkinTextureLocation())) {
-            return paletteCache.get(player.getSkinTextureLocation());
+        if (paletteCache.containsKey(player.getSkin().texture())) {
+            return paletteCache.get(player.getSkin().texture());
         }
         var playerTexture = getPlayerTexture(player);
         if (playerTexture == null) return null;
         var palette = new Palette(Collections.singleton(playerTexture));
-        paletteCache.put(player.getSkinTextureLocation(), palette);
+        paletteCache.put(player.getSkin().texture(), palette);
         return palette;
     }
 

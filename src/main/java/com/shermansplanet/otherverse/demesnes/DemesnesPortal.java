@@ -1,4 +1,7 @@
 package com.shermansplanet.otherverse.demesnes;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.world.level.portal.DimensionTransition;
+import net.minecraft.core.HolderLookup;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -19,17 +22,15 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.extensions.IForgeBlockEntity;
-import net.minecraftforge.common.util.ITeleporter;
+import net.neoforged.neoforge.common.extensions.IBlockEntityExtension;
 import org.slf4j.Logger;
 
 import java.util.HashSet;
 import java.util.function.Function;
 
-public class DemesnesPortal extends BlockEntity implements IForgeBlockEntity {
+public class DemesnesPortal extends BlockEntity implements IBlockEntityExtension {
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -53,7 +54,7 @@ public class DemesnesPortal extends BlockEntity implements IForgeBlockEntity {
         var dyeColor = state.getValue(DemesnesPortalBlock.color);
         if (portal.dyeColor != dyeColor) {
             portal.dyeColor = dyeColor;
-            portal.color = dyeColor.getTextureDiffuseColors();
+            portal.color = ItemData.diffuseColors(dyeColor);
         }
 
         if (tickLevel == null) return;
@@ -77,7 +78,7 @@ public class DemesnesPortal extends BlockEntity implements IForgeBlockEntity {
             if (anyBlockersInRadius(tickLevel, pos, w)) break;
             portal.radius = w;
         }
-        portal.bounds = new AABB(originalPos, originalPos.offset(1, h, 1));
+        portal.bounds = new AABB(Vec3.atLowerCornerOf(originalPos), Vec3.atLowerCornerOf(originalPos.offset(1, h, 1)));
     }
 
     private void checkForPlayer(ServerLevel level) {
@@ -98,17 +99,8 @@ public class DemesnesPortal extends BlockEntity implements IForgeBlockEntity {
         var destLevel = DiagramManager.levelFromHash(sl, destinationLevel);
         var destPos = new Vec3(destinationPosition.getX() + 0.5f, destinationPosition.getY(), destinationPosition.getZ() + 0.5f);
         if (sourceLevelId != destinationLevel) {
-            entity = entity.changeDimension(destLevel, new ITeleporter() {
-                @Override
-                public Entity placeEntity(Entity entity, ServerLevel currentWorld, ServerLevel destWorld, float yaw, Function<Boolean, Entity> repositionEntity) {
-                    return repositionEntity.apply(false);
-                }
-
-                @Override
-                public PortalInfo getPortalInfo(Entity entity, ServerLevel destWorld, Function<ServerLevel, PortalInfo> defaultPortalInfo) {
-                    return new PortalInfo(destPos, Vec3.ZERO, entity.getYRot(), entity.getXRot());
-                }
-            });
+            entity = entity.changeDimension(new DimensionTransition(destLevel, destPos, Vec3.ZERO,
+                    entity.getYRot(), entity.getXRot(), DimensionTransition.DO_NOTHING));
         } else {
             entity.teleportTo(destPos.x, destPos.y, destPos.z);
             if (entity.getType() == EntityType.PLAYER) {
@@ -155,16 +147,16 @@ public class DemesnesPortal extends BlockEntity implements IForgeBlockEntity {
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         if (destinationPosition == null) return;
         tag.putIntArray("destination", new int[]{destinationPosition.getX(), destinationPosition.getY(), destinationPosition.getZ()});
         tag.putInt("destinationLevel", destinationLevel);
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         var pos = tag.getIntArray("destination");
         if (pos.length == 0) return;
         destinationPosition = new BlockPos(pos[0], pos[1], pos[2]);
@@ -172,9 +164,9 @@ public class DemesnesPortal extends BlockEntity implements IForgeBlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        saveAdditional(tag);
+        saveAdditional(tag, registries);
         return tag;
     }
 

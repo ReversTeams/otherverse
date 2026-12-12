@@ -1,4 +1,8 @@
 package com.shermansplanet.otherverse.mixin;
+import com.shermansplanet.otherverse.spirits.IModelGetter;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -29,9 +33,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HalfTransparentBlock;
 import net.minecraft.world.level.block.StainedGlassPaneBlock;
-import net.minecraftforge.client.ForgeHooksClient;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.client.ClientHooks;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -63,6 +66,16 @@ public class ItemRendererInjector {
         }
 
         @Override
+        public UnbakedModel getTopLevelModel(ModelResourceLocation location) {
+            return null;
+        }
+
+        @Override
+        public BakedModel bakeUncached(UnbakedModel model, ModelState state, Function<Material, TextureAtlasSprite> sprites) {
+            return null;
+        }
+
+        @Override
         public Function<Material, TextureAtlasSprite> getModelTextureGetter() {
             return null;
         }
@@ -90,9 +103,9 @@ public class ItemRendererInjector {
 
     @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     public void onRender(ItemStack stack, ItemDisplayContext transformType, boolean p_115146_, PoseStack poseStack, MultiBufferSource p_115148_, int packedLight, int p_115150_, BakedModel bakedModel, CallbackInfo ci) {
-        if (stack.isEmpty() || !stack.hasTag()) return;
-        if (!stack.getTag().contains("hallow")) return;
-        var spiritType = stack.getTag().getCompound("hallow").getString("spirit_type");
+        if (stack.isEmpty() || !ItemData.hasTag(stack)) return;
+        if (!ItemData.peekTag(stack).contains("hallow")) return;
+        var spiritType = ItemData.peekTag(stack).getCompound("hallow").getString("spirit_type");
         var replacements = modelReplacements.get(stack.getItem());
         if (replacements == null) return;
         var pair = replacements.get(spiritType);
@@ -102,13 +115,13 @@ public class ItemRendererInjector {
         boolean flag = transformType == ItemDisplayContext.GUI || transformType == ItemDisplayContext.GROUND || transformType == ItemDisplayContext.FIXED;
         if (flag) {
             if (stack.is(Items.TRIDENT)) {
-                bakedModel = this.getItemModelShaper().getModelManager().getModel(ModelResourceLocation.parse("minecraft:trident#inventory"));
+                bakedModel = this.getItemModelShaper().getModelManager().getModel(ModelResourceLocation.inventory(ResourceLocation.withDefaultNamespace("trident")));
             } else if (stack.is(Items.SPYGLASS)) {
-                bakedModel = this.getItemModelShaper().getModelManager().getModel(ModelResourceLocation.parse("minecraft:spyglass#inventory"));
+                bakedModel = this.getItemModelShaper().getModelManager().getModel(ModelResourceLocation.inventory(ResourceLocation.withDefaultNamespace("spyglass")));
             }
         }
 
-        bakedModel = ForgeHooksClient.handleCameraTransforms(poseStack, bakedModel, transformType, p_115146_);
+        bakedModel = ClientHooks.handleCameraTransforms(poseStack, bakedModel, transformType, p_115146_);
         poseStack.translate(-0.5D, -0.5D, -0.5D);
         if (!bakedModel.isCustomRenderer() && (!stack.is(Items.TRIDENT) || flag)) {
             boolean flag1;
@@ -130,7 +143,7 @@ public class ItemRendererInjector {
                     }
 
                     if (flag1) {
-                        vertexconsumer = getCompassFoilBufferDirect(p_115148_, testRenderType, posestack$pose);
+                        vertexconsumer = getCompassFoilBuffer(p_115148_, testRenderType, posestack$pose);
                     } else {
                         vertexconsumer = getCompassFoilBuffer(p_115148_, testRenderType, posestack$pose);
                     }
@@ -158,10 +171,6 @@ public class ItemRendererInjector {
         return null;
     }
 
-    @Shadow
-    public static VertexConsumer getCompassFoilBufferDirect(MultiBufferSource p_115208_, RenderType p_115209_, PoseStack.Pose p_115210_) {
-        return null;
-    }
 
     @Shadow
     public static VertexConsumer getFoilBuffer(MultiBufferSource p_115212_, RenderType p_115213_, boolean p_115214_, boolean p_115215_) {
@@ -181,9 +190,9 @@ public class ItemRendererInjector {
 
     @Inject(method = "getModel", at = @At("HEAD"), cancellable = true)
     public void onGetModel(ItemStack stack, @Nullable Level p_174266_, @Nullable LivingEntity p_174267_, int p_174268_, CallbackInfoReturnable<BakedModel> ci) {
-        if (stack.isEmpty() || !stack.hasTag() || !stack.getTag().contains("hallow") || stack.is(Items.TRIDENT)) return;
+        if (stack.isEmpty() || !ItemData.hasTag(stack) || !ItemData.peekTag(stack).contains("hallow") || stack.is(Items.TRIDENT)) return;
 
-        var spiritType = stack.getTag().getCompound("hallow").getString("spirit_type");
+        var spiritType = ItemData.peekTag(stack).getCompound("hallow").getString("spirit_type");
         if (spiritType.isEmpty()) return;
 
         var model = modelReplacements.computeIfAbsent(stack.getItem(), t -> new HashMap<>())
@@ -200,7 +209,7 @@ public class ItemRendererInjector {
 //      this.loadTopLevel(new ModelResourceLocation("minecraft:trident_in_hand#inventory"));
 //      this.loadTopLevel(new ModelResourceLocation("minecraft:spyglass_in_hand#inventory"));
 //      Set<ResourceLocation> additionalModels = Sets.newHashSet();
-//      net.minecraftforge.client.ForgeHooksClient.onRegisterAdditionalModels(additionalModels);
+//      net.neoforged.neoforge.client.ClientHooks.onRegisterAdditionalModels(additionalModels);
 //      for (ResourceLocation rl : additionalModels) {
 //         UnbakedModel unbakedmodel = this.getModel(rl); // loadTopLevel(...), but w/o ModelResourceLocation limitation
 //         this.unbakedCache.put(rl, unbakedmodel);
@@ -212,7 +221,7 @@ public class ItemRendererInjector {
 //         return p_119340_.getMaterials(this::getModel, set).stream();
 //      }).collect(Collectors.toSet());
 //      set1.addAll(UNREFERENCED_TEXTURES);
-//      net.minecraftforge.client.ForgeHooksClient.gatherFluidTextures(set1);
+//      net.neoforged.neoforge.client.ClientHooks.gatherFluidTextures(set1);
 //      set.stream().filter((p_119357_) -> {
 //         return !p_119357_.getSecond().equals(MISSING_MODEL_LOCATION_STRING);
 //      }).forEach((p_119292_) -> {
@@ -233,9 +242,10 @@ public class ItemRendererInjector {
 
     private Pair<BakedModel, RenderType> getModel(Item item, String spiritName) {
         var bakery = Minecraft.getInstance().getModelManager().getModelBakery();
-        var itemKey = ForgeRegistries.ITEMS.getKey(item);
-        var modelLocation = new ModelResourceLocation(itemKey.getNamespace(), itemKey.getPath(), "inventory");
-        var model = bakery.getModel(modelLocation);
+        var itemKey = BuiltInRegistries.ITEM.getKey(item);
+        var modelLocation = ModelResourceLocation.inventory(itemKey);
+        var model = ((IModelGetter) bakery).getTopLevelModelPublic(modelLocation);
+        if (model == null) model = bakery.getModel(itemKey.withPrefix("item/"));
         model.resolveParents(bakery::getModel);
         List<ResourceLocation> locations = new ArrayList<>();
         Set<BlockModel> blockModels = new HashSet<>();
@@ -267,7 +277,7 @@ public class ItemRendererInjector {
         ClientEvents.HALLOW_TEXTURE_MANAGER.quietReload();
 
         try {
-            BakedModel m = model.bake(DUMMY_BAKER, x -> ClientEvents.HALLOW_TEXTURE_MANAGER.getSpritePublic(primaryTex.getFirst(), x), BlockModelRotation.X0_Y0, modelLocation);
+            BakedModel m = model.bake(DUMMY_BAKER, x -> ClientEvents.HALLOW_TEXTURE_MANAGER.getSpritePublic(primaryTex.getFirst(), x), BlockModelRotation.X0_Y0);
             var compState = RenderType.CompositeState.builder()
                     .setShaderState(RENDERTYPE_ITEM_ENTITY_TRANSLUCENT_CULL_SHADER)
                     .setTextureState(new RenderStateShard.TextureStateShard(primaryTex.getFirst().loc(), false, false))

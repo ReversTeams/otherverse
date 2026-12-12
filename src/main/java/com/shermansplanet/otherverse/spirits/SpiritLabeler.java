@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.spirits;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
@@ -26,10 +28,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.ComposterBlock;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.common.Tags.Items;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.common.Tags.Items;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -188,8 +188,8 @@ public class SpiritLabeler {
         var spirits = practice.get("spirits").getAsJsonObject();
         for (var itemstring : spirits.keySet()) {
             var loc = ResourceLocation.parse(itemstring);
-            if (!ForgeRegistries.ITEMS.containsKey(loc)) continue;
-            Item item = ForgeRegistries.ITEMS.getValue(loc);
+            if (!BuiltInRegistries.ITEM.containsKey(loc)) continue;
+            Item item = BuiltInRegistries.ITEM.get(loc);
             var spiritcounts = spirits.get(itemstring).getAsJsonArray();
             SpiritAmount[] amounts = new SpiritAmount[spiritcounts.size()];
             for (var i = 0; i < spiritcounts.size(); i++) {
@@ -232,13 +232,13 @@ public class SpiritLabeler {
 
         HashMap<Item, SpiritLabeler.SpiritAmount[]> spiritsFromTags = new HashMap<>();
 
-        for (Item item : ForgeRegistries.ITEMS) {
+        for (Item item : BuiltInRegistries.ITEM) {
             if (item instanceof ChalkItem || item == OtherverseItems.SELF.get()) {
                 continue;
             }
             ArrayList<SpiritAmount> spiritAmounts = new ArrayList<>();
 
-            var modId = ForgeRegistries.ITEMS.getKey(item).getNamespace();
+            var modId = BuiltInRegistries.ITEM.getKey(item).getNamespace();
 
             for (SpiritType spiritType : yieldingSpiritTypes) {
                 if (item == Spirits.spiritItems.get(spiritType).get()) {
@@ -247,28 +247,26 @@ public class SpiritLabeler {
             }
 
             AddForTag(item, spiritAmounts, Items.ORES, Spirits.EARTH, 1);
-            AddForTag(item, spiritAmounts, Items.NETHERRACK, Spirits.EARTH, 1);
+            AddForTag(item, spiritAmounts, Items.NETHERRACKS, Spirits.EARTH, 1);
             AddForTag(item, spiritAmounts, ItemTags.DIRT, Spirits.EARTH, 1);
-            AddForTag(item, spiritAmounts, Items.SANDSTONE, Spirits.EARTH, 1);
+            AddForTag(item, spiritAmounts, Items.SANDSTONE_BLOCKS, Spirits.EARTH, 1);
             AddForTag(item, spiritAmounts, Items.END_STONES, Spirits.EARTH, 1);
-            AddForTag(item, spiritAmounts, Items.STONE, Spirits.EARTH, 3);
-            AddForTag(item, spiritAmounts, Items.COBBLESTONE, Spirits.EARTH, 1);
+            AddForTag(item, spiritAmounts, Items.STONES, Spirits.EARTH, 3);
+            AddForTag(item, spiritAmounts, Items.COBBLESTONES, Spirits.EARTH, 1);
 
             AddForTag(item, spiritAmounts, ItemTags.LEAVES, Spirits.AIR, 1);
 
             AddForTag(item, spiritAmounts, ItemTags.CANDLES, Spirits.FIRE, 1);
 
-            AddForTag(item, spiritAmounts, Items.GLASS, Spirits.TIME, 1);
-            AddForTag(item, spiritAmounts, Items.SAND, Spirits.TIME, 1);
+            AddForTag(item, spiritAmounts, Items.GLASS_BLOCKS, Spirits.TIME, 1);
+            AddForTag(item, spiritAmounts, Items.SANDS, Spirits.TIME, 1);
             AddForTag(item, spiritAmounts, ItemTags.CANDLES, Spirits.TIME, 3);
 
             if (item instanceof ArmorItem a) {
                 spiritAmounts.add(new SpiritAmount(Spirits.PROTECTION, (int) ((a.getDefense() + a.getToughness()) * 9)));
             }
 
-            if (item instanceof HorseArmorItem horseArmor) {
-                spiritAmounts.add(new SpiritAmount(Spirits.PROTECTION, horseArmor.getProtection()));
-            }
+            // Horse armor (AnimalArmorItem) is an ArmorItem in 1.21, so the branch above covers it
 
             AddForTag(item, spiritAmounts, Items.BONES, Spirits.DEATH, 9);
 
@@ -276,10 +274,10 @@ public class SpiritLabeler {
                     (int) (t.getTier().getAttackDamageBonus() + t.getTier().getSpeed()) : 7;
 
             AddForTag(item, spiritAmounts, BlockTags.DIRT, Spirits.OVERWORLD, 1);
-            AddForTag(item, spiritAmounts, Tags.Blocks.GRAVEL, Spirits.OVERWORLD, 1);
-            AddForTag(item, spiritAmounts, Tags.Blocks.SAND, Spirits.OVERWORLD, 1);
-            AddForTag(item, spiritAmounts, Tags.Blocks.SANDSTONE, Spirits.OVERWORLD, 3);
-            AddForTag(item, spiritAmounts, Tags.Blocks.STONE, Spirits.OVERWORLD, 3);
+            AddForTag(item, spiritAmounts, Tags.Blocks.GRAVELS, Spirits.OVERWORLD, 1);
+            AddForTag(item, spiritAmounts, Tags.Blocks.SANDS, Spirits.OVERWORLD, 1);
+            AddForTag(item, spiritAmounts, Tags.Blocks.SANDSTONE_BLOCKS, Spirits.OVERWORLD, 3);
+            AddForTag(item, spiritAmounts, Tags.Blocks.STONES, Spirits.OVERWORLD, 3);
             AddForTag(item, spiritAmounts, Tags.Blocks.ORES_IN_GROUND_STONE, Spirits.OVERWORLD, 3);
             AddForTag(item, spiritAmounts, Tags.Blocks.ORES_IN_GROUND_DEEPSLATE, Spirits.OVERWORLD, 3);
 
@@ -288,27 +286,28 @@ public class SpiritLabeler {
 
             AddForTag(item, spiritAmounts, BlockTags.UNDERWATER_BONEMEALS, Spirits.WATER, 1);
 
-            AddForTag(item, spiritAmounts, Items.TOOLS_BOWS, Spirits.AIR, tierFunc);
-            AddForTag(item, spiritAmounts, Items.TOOLS_CROSSBOWS, Spirits.AIR, tierFunc);
-            AddForTag(item, spiritAmounts, Items.TOOLS_FISHING_RODS, Spirits.WATER, tierFunc);
-            AddForTag(item, spiritAmounts, Items.TOOLS_TRIDENTS, Spirits.WATER, tierFunc);
-            AddForTag(item, spiritAmounts, Items.TOOLS_SHIELDS, Spirits.PROTECTION, tierFunc);
+            AddForTag(item, spiritAmounts, Items.TOOLS_BOW, Spirits.AIR, tierFunc);
+            AddForTag(item, spiritAmounts, Items.TOOLS_CROSSBOW, Spirits.AIR, tierFunc);
+            AddForTag(item, spiritAmounts, Items.TOOLS_FISHING_ROD, Spirits.WATER, tierFunc);
+            AddForTag(item, spiritAmounts, Items.TOOLS_SPEAR, Spirits.WATER, tierFunc);
+            AddForTag(item, spiritAmounts, Items.TOOLS_SHIELD, Spirits.PROTECTION, tierFunc);
 
             AddForTag(item, spiritAmounts, ItemTags.BUTTONS, Spirits.TECH, 1);
             AddForTag(item, spiritAmounts, ItemTags.RAILS, Spirits.TECH, 1);
 
-            var modifiers = item.getDefaultInstance().getAttributeModifiers(EquipmentSlot.MAINHAND);
+            var modifiers = com.google.common.collect.ArrayListMultimap.<net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute>, AttributeModifier>create();
+            item.getDefaultInstance().forEachModifier(EquipmentSlot.MAINHAND, modifiers::put);
             if (!modifiers.get(Attributes.ATTACK_DAMAGE).isEmpty() && !modifiers
                     .get(Attributes.ATTACK_SPEED).isEmpty()) {
                 float damage = 1;
                 for (AttributeModifier mod : modifiers.get(Attributes.ATTACK_DAMAGE)) {
-                    if (mod.getOperation() == AttributeModifier.Operation.ADDITION)
-                        damage += mod.getAmount();
+                    if (mod.operation() == AttributeModifier.Operation.ADD_VALUE)
+                        damage += mod.amount();
                 }
                 float speed = 4;
                 for (AttributeModifier mod : modifiers.get(Attributes.ATTACK_SPEED)) {
-                    if (mod.getOperation() == AttributeModifier.Operation.ADDITION && mod.getAmount() < 0)
-                        speed += mod.getAmount();
+                    if (mod.operation() == AttributeModifier.Operation.ADD_VALUE && mod.amount() < 0)
+                        speed += mod.amount();
                 }
                 int war = Math.round(damage * 10f * speed);
                 if (war >= 64) {
@@ -316,7 +315,7 @@ public class SpiritLabeler {
                 }
             }
 
-            int burnTime = ForgeHooks.getBurnTime(item.getDefaultInstance(), RecipeType.SMELTING) / 100;
+            int burnTime = item.getDefaultInstance().getBurnTime(RecipeType.SMELTING) / 100;
             if (burnTime > 0 && item != net.minecraft.world.item.Items.LAVA_BUCKET) {
                 spiritAmounts.add(new SpiritAmount(Spirits.PHLOGISTON, burnTime));
             }
@@ -327,14 +326,14 @@ public class SpiritLabeler {
                 spiritAmounts.add(new SpiritAmount(Spirits.NATURE, tierFunc.run(item)));
             }
 
-            if (item.isEdible()) {
+            if (item.getDefaultInstance().has(DataComponents.FOOD)) {
                 if (modId.equals("macabre")) spiritAmounts.add(new SpiritAmount(Spirits.FLESH, 9));
                 var foodProps = item.getDefaultInstance().getFoodProperties(null);
                 int foodAmount = 1;
                 if (foodProps != null) {
-                    foodAmount = (int) (foodProps.getNutrition() *
-                            (1 + foodProps.getSaturationModifier() * 2));
-                    if (foodProps.isMeat() && foodProps.getSaturationModifier() < 0.5f) {
+                    // 1.21 stores absolute saturation (= nutrition * modifier * 2)
+                    foodAmount = (int) (foodProps.nutrition() + foodProps.saturation());
+                    if (item.getDefaultInstance().is(ItemTags.MEAT) && foodProps.saturation() < foodProps.nutrition()) {
                         spiritAmounts.add(new SpiritAmount(Spirits.FLESH, foodAmount));
                     }
                 }
@@ -344,7 +343,7 @@ public class SpiritLabeler {
                         (int) (ComposterBlock.COMPOSTABLES.getFloat(item) * 10)));
             }
 
-            var itemName = ForgeRegistries.ITEMS.getKey(item).getPath();
+            var itemName = BuiltInRegistries.ITEM.getKey(item).getPath();
             if (item instanceof BlockItem bi) {
                 var block = bi.getBlock();
                 if (block instanceof BonemealableBlock && block != Blocks.NETHERRACK && block != Blocks.GRASS_BLOCK) {
@@ -417,7 +416,7 @@ public class SpiritLabeler {
                 }
             }
         }
-        for (var item : ForgeRegistries.ITEMS.getKeys()) {
+        for (var item : BuiltInRegistries.ITEM.keySet()) {
             var name = item.getPath();
             var precursor = name
                     .replace("exposed_", "")
@@ -425,9 +424,9 @@ public class SpiritLabeler {
                     .replace("oxidized", "weathered_");
             if (precursor.equals(name)) continue;
             var newKey = ResourceLocation.fromNamespaceAndPath(item.getNamespace(), precursor);
-            if (ForgeRegistries.ITEMS.containsKey(newKey)) {
-                var preItem = ForgeRegistries.ITEMS.getValue(newKey);
-                if (ForgeRegistries.ITEMS.getValue(item) instanceof BlockItem bi) {
+            if (BuiltInRegistries.ITEM.containsKey(newKey)) {
+                var preItem = BuiltInRegistries.ITEM.get(newKey);
+                if (BuiltInRegistries.ITEM.get(item) instanceof BlockItem bi) {
                     SpiritTransfusions.register(preItem, Spirits.TIME, 3, bi.getBlock());
                 }
             }

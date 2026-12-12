@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "sss",
+    "b b"
+  ],
+  "key": {
+    "s": {
+      "item": "otherverse:snuffur"
+    },
+    "b": {
+      "item": "otherverse:banshee_membrane"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "otherverse:ruins_helmet"
+  }
+}

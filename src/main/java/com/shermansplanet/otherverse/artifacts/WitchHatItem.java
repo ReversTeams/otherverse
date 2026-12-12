@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.artifacts;
+import net.minecraft.world.entity.LivingEntity;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -13,7 +14,7 @@ public class WitchHatItem extends Item implements ICurioItem {
     }
 
     @Override
-    public boolean canEquip(ItemStack stack, EquipmentSlot armorType, Entity entity) {
+    public boolean canEquip(ItemStack stack, EquipmentSlot armorType, LivingEntity entity) {
         return armorType == EquipmentSlot.HEAD;
     }
 

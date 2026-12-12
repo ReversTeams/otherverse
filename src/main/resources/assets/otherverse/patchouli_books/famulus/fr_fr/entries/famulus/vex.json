@@ -1,7 +1,7 @@
 {
     "name": "Vex",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'vex'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'vex'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

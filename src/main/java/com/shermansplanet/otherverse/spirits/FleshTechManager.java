@@ -1,5 +1,11 @@
 package com.shermansplanet.otherverse.spirits;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraft.world.entity.LivingEntity;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -22,23 +28,23 @@ import net.minecraft.world.entity.animal.horse.AbstractChestedHorse;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
-import net.minecraftforge.event.entity.living.LivingDropsEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 
 import java.util.UUID;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class FleshTechManager {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final UUID constructModifier = UUID.fromString("1a6f782e-bb88-474f-ac7c-0ef82e244080");
+    private static final ResourceLocation constructModifier = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "flesh_construct");
 
     @SubscribeEvent
-    public static void onTick(LivingEvent.LivingTickEvent event) {
-        var le = event.getEntity();
+    public static void onTick(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        var le = ((LivingEntity) event.getEntity());
         if (!(le.level() instanceof ServerLevel sl)) return;
         if (!PracticeWorldManager.worldSetUp || sl.getServer().getTickCount() < 30 * 20) return;
         if (le.level().getGameTime() % 20 != 0) return;
@@ -50,7 +56,7 @@ public class FleshTechManager {
     }
 
     @SubscribeEvent
-    public static void onTick(LivingDamageEvent event) {
+    public static void onTick(LivingIncomingDamageEvent event) {
         if (!event.getEntity().getPersistentData().getString("construct_type").equals("flesh")) return;
         var playerHeart = getClosestHeart(event.getEntity());
         if (playerHeart == null) return;
@@ -110,7 +116,7 @@ public class FleshTechManager {
         }
         var tag = new CompoundTag();
         binding.mob.save(tag);
-        var mobData = tag.getCompound("ForgeData");
+        var mobData = tag.getCompound("NeoForgeData");
         mobData.putString("construct_type", shrine.st.label());
         mobData.remove("bindingId");
         mobData.put("unbound_contract", binding.contract);
@@ -124,7 +130,7 @@ public class FleshTechManager {
         }
 
 
-        var e = (LivingEntity) binding.mob.getType().create(level, tag, null, spawnPos,
+        var e = (LivingEntity) binding.mob.getType().create(level, null, spawnPos,
                 MobSpawnType.SPAWN_EGG, false, false);
         e.load(tag);
         e.setPos(new Vec3(
@@ -142,14 +148,14 @@ public class FleshTechManager {
         if (shrine.st == Spirits.FLESH) {
             var attr = e.getAttribute(Attributes.ATTACK_DAMAGE);
             if (attr != null) {
-                attr.removePermanentModifier(constructModifier);
-                attr.addPermanentModifier(new AttributeModifier(constructModifier, "homunculus", -0.5f, AttributeModifier.Operation.MULTIPLY_BASE));
+                attr.removeModifier(constructModifier);
+                attr.addPermanentModifier(new AttributeModifier(constructModifier, -0.5f, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
             }
         } else {
             var attr = e.getAttribute(Attributes.MOVEMENT_SPEED);
             if (attr != null) {
-                attr.removePermanentModifier(constructModifier);
-                attr.addPermanentModifier(new AttributeModifier(constructModifier, "golem", -0.5f, AttributeModifier.Operation.MULTIPLY_BASE));
+                attr.removeModifier(constructModifier);
+                attr.addPermanentModifier(new AttributeModifier(constructModifier, -0.5f, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
             }
         }
 

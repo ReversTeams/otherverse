@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import com.shermansplanet.otherverse.TexturedButton;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.shermansplanet.otherverse.Otherverse;
@@ -32,7 +33,7 @@ public class DemesnesScreen extends AbstractContainerScreen<DemesnesMenu> {
     private final DemesnesManager.DemesnePerk[] perkValues = DemesnesManager.DemesnePerk.values();
     private int claimedPerkCount;
 
-    private class PerkButton extends ImageButton {
+    private class PerkButton extends TexturedButton {
         public final DemesnesManager.DemesnePerk perk;
 
         public PerkButton(DemesnesManager.DemesnePerk perk, boolean isActive, boolean sanction, boolean isClickable, int perkVal, boolean skipped) {
@@ -197,7 +198,7 @@ public class DemesnesScreen extends AbstractContainerScreen<DemesnesMenu> {
     }
 
     public void render(GuiGraphics graphics, int p_95529_, int p_95530_, float p_95531_) {
-        this.renderBackground(graphics);
+        this.renderBackground(graphics, p_95529_, p_95530_, p_95531_);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShaderTexture(0, SCREEN_LOCATION);

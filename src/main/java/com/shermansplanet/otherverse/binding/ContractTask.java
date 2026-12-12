@@ -1,4 +1,9 @@
 package com.shermansplanet.otherverse.binding;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import com.shermansplanet.otherverse.Caps;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.datafixers.util.Pair;
 import com.mojang.logging.LogUtils;
@@ -52,9 +57,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.items.IItemHandler;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.slf4j.Logger;
 
@@ -194,7 +197,7 @@ public class ContractTask {
             corner1 = null;
         }
         if (tag.contains("recipe_id")) {
-            recipe = mob.level().getServer().getRecipeManager().byKey(ResourceLocation.parse(tag.getString("recipe_id"))).get();
+            recipe = mob.level().getServer().getRecipeManager().byKey(ResourceLocation.parse(tag.getString("recipe_id"))).map(RecipeHolder::value).orElse(null);
         }
         for (String key : tag.getAllKeys()) {
             if (key.startsWith("filter")) {
@@ -206,10 +209,10 @@ public class ContractTask {
                 } else {
                     var item = Item.byId(tag.getInt(key));
                     if (harvesting) {
-                        var loc = ForgeRegistries.ITEMS.getKey(item);
+                        var loc = BuiltInRegistries.ITEM.getKey(item);
                         var mapping = harvestItemRemaps.get(loc);
-                        if (mapping != null && ForgeRegistries.ITEMS.containsKey(mapping)) {
-                            item = ForgeRegistries.ITEMS.getValue(mapping);
+                        if (mapping != null && BuiltInRegistries.ITEM.containsKey(mapping)) {
+                            item = BuiltInRegistries.ITEM.get(mapping);
                         }
                     }
                     itemFilters.add(item);
@@ -269,8 +272,8 @@ public class ContractTask {
         if (tagFilters.isEmpty()) return true;
         var tagFilter = tagFilters.get(stack.getItem());
         if (tagFilter == null) return true;
-        if (!stack.hasTag()) return false;
-        return tagFilter.equals(stack.getTag().toString());
+        if (!ItemData.hasTag(stack)) return false;
+        return tagFilter.equals(ItemData.getTag(stack).toString());
     }
 
     private boolean isValidCropBlock(Level level, Block block, BlockState blockState, BlockPos pos) {
@@ -280,7 +283,7 @@ public class ContractTask {
 //            if (block instanceof BushBlock bush && !bush.isRandomlyTicking(blockState)) return true;
             if (block == Blocks.CAVE_VINES) return level.getBlockState(pos.above()).is(Blocks.CAVE_VINES_PLANT);
             try {
-                return !bb.isValidBonemealTarget(level, null, blockState, false);
+                return !bb.isValidBonemealTarget(level, null, blockState);
             } catch (Exception ignored) {
 
             }
@@ -314,7 +317,7 @@ public class ContractTask {
             var corner1Pos = corner1.getPos(mob.level());
             var minCorner = new BlockPos(Math.min(corner0Pos.getX(), corner1Pos.getX()), Math.min(corner0Pos.getY(), corner1Pos.getY()), Math.min(corner0Pos.getZ(), corner1Pos.getZ()));
             var maxCorner = new BlockPos(Math.max(corner0Pos.getX(), corner1Pos.getX()) + 1, Math.max(corner0Pos.getY(), corner1Pos.getY()) + 1, Math.max(corner0Pos.getZ(), corner1Pos.getZ()) + 1);
-            aabb = new AABB(minCorner, maxCorner);
+            aabb = new AABB(Vec3.atLowerCornerOf(minCorner), Vec3.atLowerCornerOf(maxCorner));
         }
         var possibleEntities = new ArrayList<Entity>();
         for (Entity e : mob.level().getEntities(mob, aabb)) {
@@ -500,7 +503,7 @@ public class ContractTask {
                     validPutBlockBelow = blockFilters.contains(mob.level().getBlockState(otherpos).getBlock().asItem());
                     if (validPutBlockBelow) {
                         BlockEntity beBelow = mob.level().getBlockEntity(otherpos);
-                        if (beBelow != null && beBelow.getCapability(ForgeCapabilities.ITEM_HANDLER).isPresent()) {
+                        if (beBelow != null && Caps.itemHandler(beBelow).isPresent()) {
                             validPutBlockBelow = false;
                         }
                     }
@@ -518,7 +521,7 @@ public class ContractTask {
                 }
 
                 if (putTarget != null) {
-                    var cap = putTarget.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve();
+                    var cap = Caps.itemHandler(putTarget);
                     if (cap.isPresent() && (validPutBlockBelow || onlyHasInventoryBlockFilters)) {
                         var inventory = cap.get();
                         for (int i = 0; i < inventory.getSlots(); i++) {
@@ -559,7 +562,7 @@ public class ContractTask {
                 if (!inPositionFilter && !validTakeBlockBelow && !blockFilters.contains(takeTarget.getBlockState().getBlock().asItem())) {
                     return false;
                 }
-                var cap = takeTarget.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve();
+                var cap = Caps.itemHandler(takeTarget);
                 if (cap.isPresent() && (validTakeBlockBelow || onlyHasInventoryBlockFilters)) {
                     var inventory = cap.get();
                     var runningTotals = new HashMap<Item, Integer>();
@@ -609,7 +612,7 @@ public class ContractTask {
         if (taskType == TaskType.OBSERVE) return true;
         var held = BindingManager.getHeldItem(mob);
         if (held.isEmpty()) return true;
-        return held.is(stack.getItem()) && Objects.equals(held.getTag(), stack.getTag());
+        return held.is(stack.getItem()) && Objects.equals(ItemData.getTag(held), ItemData.getTag(stack));
     }
 
     private boolean canReachBlock(BlockPos pos) {
@@ -653,7 +656,7 @@ public class ContractTask {
         for (var dir : Direction.values()) {
             var be = mob.level().getBlockEntity(pos.relative(dir));
             if (be != null) {
-                var cap = be.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve();
+                var cap = Caps.itemHandler(be);
                 if (cap.isPresent()) {
                     var inventory = cap.get();
                     for (int i = 0; i < inventory.getSlots(); i++) {
@@ -765,7 +768,7 @@ public class ContractTask {
             return fail();
         }
 
-        var isNotor = ForgeRegistries.ENTITY_TYPES.getKey(mob.getType()).getPath().equals("notor");
+        var isNotor = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath().equals("notor");
 
         if (mob.blockPosition().equals(lastPos)) {
             ticksInSameBlock++;
@@ -819,7 +822,7 @@ public class ContractTask {
                 BlockEntity be = mob.level().getBlockEntity(targetPos);
 
                 if (be != null) {
-                    var cap = be.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve();
+                    var cap = Caps.itemHandler(be);
                     if (cap.isPresent()) {
                         if (be instanceof ChalkCircle cc) {
                             cc.overrideLock = true;
@@ -873,7 +876,7 @@ public class ContractTask {
             BlockEntity be = mob.level().getBlockEntity(targetPos);
             LOGGER.debug("insertAttemptCount: " + insertAttemptCount);
             if (be != null) {
-                var cap = be.getCapability(ForgeCapabilities.ITEM_HANDLER).resolve();
+                var cap = Caps.itemHandler(be);
                 if (cap.isPresent()) {
                     var inventory = cap.get();
                     isContainer = true;
@@ -937,7 +940,7 @@ public class ContractTask {
                         var levelData = DiagramManager.getOrCreateLevelData(mob.level());
                         var tag = levelData.getPlacedItemTag(targetPos);
                         if (tag != null) {
-                            item.getOrCreateTag().put("hallow", tag);
+                            ItemData.getOrCreateTag(item).put("hallow", tag);
                             levelData.removePlacedItemTag(targetPos);
                         }
                         BindingManager.setHeldItem(mob, item);
@@ -946,8 +949,8 @@ public class ContractTask {
                     }
                     this.mob.level().destroyBlock(targetPos, false, mob);
                     if (!tool.isEmpty()) {
-                        tool.hurtAndBreak(1, mob, m -> {
-                            BindingManager.setHeldItem(m, ItemStack.EMPTY);
+                        if (mob.level() instanceof ServerLevel toolLevel) tool.hurtAndBreak(1, toolLevel, mob, brokenItem -> {
+                            BindingManager.setHeldItem(mob, ItemStack.EMPTY);
                             mob.level().playSound(null, mob, SoundEvents.ITEM_BREAK, SoundSource.NEUTRAL, 1f, 1f);
                         });
                     }
@@ -1006,7 +1009,7 @@ public class ContractTask {
             var stack = ri.copyWithCount(ri.getCount() * craftAmount);
             var total = ri.getCount() * craftAmount;
             var itemsMatch = held.isEmpty() || (held.is(stack.getItem()) &&
-                    Objects.equals(held.getTag(), stack.getTag()));
+                    Objects.equals(ItemData.getTag(held), ItemData.getTag(stack)));
             if (itemsMatch) {
                 total += held.getCount();
                 var newHeldSize = Math.min(total, ri.getMaxStackSize());
@@ -1115,9 +1118,9 @@ public class ContractTask {
             this.mob.level().destroyBlock(targetPos, true, mob);
         } else {
             MutableBoolean hasTaken = new MutableBoolean(false);
-            var id = ForgeRegistries.BLOCKS.getKey(block);
+            var id = BuiltInRegistries.BLOCK.getKey(block);
             if (id != null && id.getPath().endsWith("_colony")) {
-                blockItem = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("minecraft", id.getPath().replace("_colony", "")));
+                blockItem = BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("minecraft", id.getPath().replace("_colony", "")));
             }
             var finalBlockItem = blockItem;
             Block.getDrops(blockstate, sl, targetPos, mob.level().getBlockEntity(targetPos), mob, mob.getMainHandItem().copy())
@@ -1165,17 +1168,17 @@ public class ContractTask {
         var diff = target.subtract(source);
         Level level = mob.level();
         if (type == EntityType.BLAZE) {
-            SmallFireball smallfireball = new SmallFireball(level, mob, diff.x, diff.y, diff.z);
+            SmallFireball smallfireball = new SmallFireball(level, mob, new Vec3(diff.x, diff.y, diff.z));
             smallfireball.setPos(source.x, source.y, source.z);
             level.addFreshEntity(smallfireball);
             boundGoal.cooldown = 90;
         } else if (type == EntityType.GHAST) {
-            LargeFireball largeFireball = new LargeFireball(level, mob, diff.x, diff.y, diff.z, 1);
+            LargeFireball largeFireball = new LargeFireball(level, mob, new Vec3(diff.x, diff.y, diff.z), 1);
             largeFireball.setPos(source.x, source.y, source.z);
             level.addFreshEntity(largeFireball);
             boundGoal.cooldown = 120;
         } else if (type == EntityType.SKELETON || type == EntityType.STRAY) {
-            Arrow projectile = new Arrow(level, source.x, source.y, source.z);
+            Arrow projectile = new Arrow(level, source.x, source.y, source.z, new ItemStack(Items.ARROW), null);
             if (type == EntityType.STRAY) {
                 projectile.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 600));
             }

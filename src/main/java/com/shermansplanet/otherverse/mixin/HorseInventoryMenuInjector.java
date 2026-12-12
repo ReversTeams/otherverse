@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jetbrains.annotations.Nullable;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,9 +21,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(HorseInventoryMenu.class)
 public abstract class HorseInventoryMenuInjector extends AbstractContainerMenu {
     @Shadow
+    @Final
     private Container horseContainer;
 
     @Shadow
+    @Final
     private AbstractHorse horse;
 
     protected HorseInventoryMenuInjector(@Nullable MenuType<?> p_38851_, int p_38852_) {
@@ -30,7 +33,7 @@ public abstract class HorseInventoryMenuInjector extends AbstractContainerMenu {
     }
 
     @Inject(method = "<init>", at = @At("RETURN"))
-    private void init(int p_39656_, Inventory p_39657_, Container p_39658_, final AbstractHorse p_39659_, CallbackInfo ci) {
+    private void init(int p_39656_, Inventory p_39657_, Container p_39658_, final AbstractHorse p_39659_, int columns, CallbackInfo ci) {
         if (!FamiliarManager.isChestedHorseFamiliar(this.horse)) return;
 
         var slotIndex = 0;
@@ -61,6 +64,15 @@ public abstract class HorseInventoryMenuInjector extends AbstractContainerMenu {
 
         for (int j1 = 0; j1 < 9; ++j1) {
             this.addSlotWithOverride(new Slot(p_39657_, j1, 8 + j1 * 18, 186), slotIndex++);
+        }
+
+        // Vanilla built more slots than this layout uses (body-armor slot + 3x18 grid); drop the leftovers
+        // on both sides so client and server stay in sync.
+        while (this.slots.size() > slotIndex) {
+            int last = this.slots.size() - 1;
+            this.slots.remove(last);
+            this.lastSlots.remove(last);
+            this.remoteSlots.remove(last);
         }
     }
 

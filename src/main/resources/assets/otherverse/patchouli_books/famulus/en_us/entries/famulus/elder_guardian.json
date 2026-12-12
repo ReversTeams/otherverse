@@ -1,7 +1,7 @@
 {
     "name": "Elder Guardian",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'elder_guardian'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'elder_guardian'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

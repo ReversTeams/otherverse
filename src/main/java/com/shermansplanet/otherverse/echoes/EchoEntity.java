@@ -1,5 +1,8 @@
 package com.shermansplanet.otherverse.echoes;
+import net.minecraft.server.level.ServerEntity;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import java.util.UUID;
@@ -19,11 +22,11 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import org.slf4j.Logger;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE)
+// (no active handlers; NeoForge rejects empty @EventBusSubscriber classes)
 public class EchoEntity extends Entity {
 
   private static final Logger LOGGER = LogUtils.getLogger();
@@ -57,6 +60,7 @@ public class EchoEntity extends Entity {
       @Nullable EntityType<?> preferredInnerEntity) {
     super(type, level);
     this.preferredInnerEntity = preferredInnerEntity;
+    this.data = new EchoSyncedData(this.entityData);
   }
 
   /*@SubscribeEvent(priority = EventPriority.NORMAL)
@@ -87,6 +91,7 @@ public class EchoEntity extends Entity {
 
   public Mob getInnerEntity() {
     EntityType<?> entityType = data.getInnerEntityType();
+    if (entityType == null) return null;
     if (innerEntity != null) {
       if (entityType != null && entityType == innerEntity.getType()) {
         return innerEntity;
@@ -113,8 +118,9 @@ public class EchoEntity extends Entity {
   }
 
   @Override
-  public void defineSynchedData() {
-    data = new EchoSyncedData(this.entityData, preferredInnerEntity);
+  protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    // Runs inside the Entity constructor, before this class's fields are set
+    EchoSyncedData.define(builder, null);
   }
 
   @Override
@@ -131,7 +137,13 @@ public class EchoEntity extends Entity {
   public void tick() {
     super.tick();
 
-    getInnerEntity().setYRot(random.nextInt(360));
+    var inner = getInnerEntity();
+    if (inner == null) {
+      // An echo with no recorded mob (e.g. a bare /summon) has nothing to show; remove it instead of crashing.
+      if (!level().isClientSide && tickCount > 20) discard();
+      return;
+    }
+    inner.setYRot(random.nextInt(360));
 
     glitchCountdown--;
     if (glitchCountdown == 0) {
@@ -193,8 +205,8 @@ public class EchoEntity extends Entity {
   }
 
   @Override
-  public Packet<ClientGamePacketListener> getAddEntityPacket() {
-    return null;
+  public Packet<ClientGamePacketListener> getAddEntityPacket(ServerEntity serverEntity) {
+    return super.getAddEntityPacket(serverEntity);
   }
 
   @Override

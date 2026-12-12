@@ -42,7 +42,7 @@ public class ChalkCircleRenderer implements BlockEntityRenderer<ChalkCircle> {
                 return;
             }
             if (!Minecraft.getInstance().isPaused()) {
-                chalkCircle.animationTime += (long) (Minecraft.getInstance().getDeltaFrameTime() * 50);
+                chalkCircle.animationTime += (long) (Minecraft.getInstance().getTimer().getGameTimeDeltaTicks() * 50);
             }
             var rawt = chalkCircle.animationTime;
             var t = rawt % ANIM_CUTOFF;
@@ -61,7 +61,7 @@ public class ChalkCircleRenderer implements BlockEntityRenderer<ChalkCircle> {
             }
             if (isSpecial && Minecraft.getInstance().cameraEntity != null && t > 4000) {
                 var circlePos = chalkCircle.getPos();
-                var camPos = Minecraft.getInstance().cameraEntity.getPosition(Minecraft.getInstance().getPartialTick());
+                var camPos = Minecraft.getInstance().cameraEntity.getPosition(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true));
                 var toCam = camPos.subtract(new Vec3(
                         circlePos.getX() + 0.5f, camPos.y, circlePos.getZ() + 0.5f));
 
@@ -135,7 +135,7 @@ public class ChalkCircleRenderer implements BlockEntityRenderer<ChalkCircle> {
                     poseStack, Minecraft.getInstance().renderBuffers().bufferSource(),
                     lightVal,
                     OverlayTexture.NO_OVERLAY,
-                    net.minecraftforge.client.model.data.ModelData.EMPTY, RenderType.cutout());
+                    net.neoforged.neoforge.client.model.data.ModelData.EMPTY, RenderType.cutout());
         } else {
             poseStack.pushPose();
             renderItem(poseStack, lightVal, chalkCircle, buffers, 0, 0, 0.5f);
@@ -184,9 +184,8 @@ public class ChalkCircleRenderer implements BlockEntityRenderer<ChalkCircle> {
     }
 
     public static void drawLineVertex(PoseStack ps, float x, float y, float z, float nx, float ny, float nz, int r, int g, int b, int a, VertexConsumer consumer) {
-        consumer.vertex(ps.last().pose(), x, y, z)
-                .color(r, g, b, a)
-                .normal(ps.last().normal(), nx, ny, nz)
-                .endVertex();
+        consumer.addVertex(ps.last().pose(), x, y, z)
+                .setColor(r, g, b, a)
+                .setNormal(ps.last(), nx, ny, nz);
     }
 }

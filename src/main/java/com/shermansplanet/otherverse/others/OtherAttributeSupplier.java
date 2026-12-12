@@ -1,5 +1,7 @@
 package com.shermansplanet.otherverse.others;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.familiar.FamiliarManager;
 import net.minecraft.world.entity.LivingEntity;
@@ -8,12 +10,13 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
-import net.minecraftforge.event.entity.SpawnPlacementRegisterEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
+import net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent;
+import net.minecraft.world.entity.SpawnPlacementTypes;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.MOD)
 public class OtherAttributeSupplier {
     @SubscribeEvent
     public static void newEntityAttributes(EntityAttributeCreationEvent event) {
@@ -88,37 +91,37 @@ public class OtherAttributeSupplier {
     }
 
     @SubscribeEvent
-    public static void spawnPlacement(SpawnPlacementRegisterEvent event) {
-        event.register(Otherverse.TYPHLOTIC_SHARK.get(), SpawnPlacements.Type.NO_RESTRICTIONS,
+    public static void spawnPlacement(RegisterSpawnPlacementsEvent event) {
+        event.register(Otherverse.TYPHLOTIC_SHARK.get(), SpawnPlacementTypes.NO_RESTRICTIONS,
                 Heightmap.Types.WORLD_SURFACE, TyphloticShark::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.OR);
+                RegisterSpawnPlacementsEvent.Operation.OR);
 
-        event.register(Otherverse.TYPHLOTIC_JELLYFISH.get(), SpawnPlacements.Type.NO_RESTRICTIONS,
+        event.register(Otherverse.TYPHLOTIC_JELLYFISH.get(), SpawnPlacementTypes.NO_RESTRICTIONS,
                 Heightmap.Types.WORLD_SURFACE, TyphloticJellyfish::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.OR);
+                RegisterSpawnPlacementsEvent.Operation.OR);
 
-        event.register(Otherverse.TYPHLOTIC_ZOMBIE.get(), SpawnPlacements.Type.ON_GROUND,
+        event.register(Otherverse.TYPHLOTIC_ZOMBIE.get(), SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.WORLD_SURFACE, TyphloticZombie::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
 
-        event.register(Otherverse.SNUFFER.get(), SpawnPlacements.Type.NO_RESTRICTIONS,
+        event.register(Otherverse.SNUFFER.get(), SpawnPlacementTypes.NO_RESTRICTIONS,
                 Heightmap.Types.WORLD_SURFACE, Snuffer::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.OR);
+                RegisterSpawnPlacementsEvent.Operation.OR);
 
-        event.register(Otherverse.GUEST.get(), SpawnPlacements.Type.NO_RESTRICTIONS,
+        event.register(Otherverse.GUEST.get(), SpawnPlacementTypes.NO_RESTRICTIONS,
                 Heightmap.Types.WORLD_SURFACE, Guest::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
 
-        event.register(Otherverse.BUZZED.get(), SpawnPlacements.Type.NO_RESTRICTIONS,
+        event.register(Otherverse.BUZZED.get(), SpawnPlacementTypes.NO_RESTRICTIONS,
                 Heightmap.Types.WORLD_SURFACE, Buzzed::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.OR);
+                RegisterSpawnPlacementsEvent.Operation.OR);
 
-        event.register(Otherverse.FURY.get(), SpawnPlacements.Type.ON_GROUND,
+        event.register(Otherverse.FURY.get(), SpawnPlacementTypes.ON_GROUND,
                 Heightmap.Types.WORLD_SURFACE, Fury::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
 
-        event.register(Otherverse.BANSHEE.get(), SpawnPlacements.Type.NO_RESTRICTIONS,
+        event.register(Otherverse.BANSHEE.get(), SpawnPlacementTypes.NO_RESTRICTIONS,
                 Heightmap.Types.WORLD_SURFACE, Banshee::checkMobSpawnRules,
-                SpawnPlacementRegisterEvent.Operation.REPLACE);
+                RegisterSpawnPlacementsEvent.Operation.REPLACE);
     }
 }

@@ -1,7 +1,7 @@
 {
     "name": "Silverfish",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'silverfish'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'silverfish'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

@@ -18,7 +18,7 @@ public class ColorSpiritMessage {
     public void encode(FriendlyByteBuf buffer) {
         buffer.writeInt(colorSpiritMappings.size());
         for (var entry : colorSpiritMappings.entrySet()) {
-            buffer.writeId(BuiltInRegistries.ITEM, entry.getKey());
+            buffer.writeVarInt(BuiltInRegistries.ITEM.getId(entry.getKey()));
             buffer.writeByte(entry.getValue().length);
             for (var i = 0; i < entry.getValue().length; i++) {
                 var spirit = entry.getValue()[i];
@@ -32,7 +32,7 @@ public class ColorSpiritMessage {
         var sto = new HashMap<Item, SpiritLabeler.SpiritAmount[]>();
         var itemCount = buffer.readInt();
         for (var i = 0; i < itemCount; i++) {
-            var item = buffer.readById(BuiltInRegistries.ITEM);
+            var item = BuiltInRegistries.ITEM.byId(buffer.readVarInt());
             var spiritCount = buffer.readByte();
             var spirits = new SpiritLabeler.SpiritAmount[spiritCount];
             for (var ii = 0; ii < spiritCount; ii++) {

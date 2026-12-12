@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.demesnes;
+import com.shermansplanet.otherverse.TexturedButton;
 
 import com.google.common.collect.ImmutableList;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -19,8 +20,8 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 import org.slf4j.Logger;
 
 import java.util.List;
@@ -42,7 +43,7 @@ public class DemesnesClaimScreen extends AbstractContainerScreen<DemesnesClaimMe
         super(menu, inventory, component);
         this.menu = menu;
 
-        this.startButton = new ImageButton(0, 0, 79, 23, 0, 44, 25, UI_LOCATION, 256, 256, (p_170074_) -> {
+        this.startButton = new TexturedButton(0, 0, 79, 23, 0, 44, 25, UI_LOCATION, 256, 256, (p_170074_) -> {
             onClose();
             OtherversePacketHandler.INSTANCE.sendToServer(new DemesnesClaimStartMessage(
                     new BlockPos(menu.centerX.get(), menu.centerY.get(), menu.centerZ.get()),
@@ -69,7 +70,7 @@ public class DemesnesClaimScreen extends AbstractContainerScreen<DemesnesClaimMe
     @Override
     public void render(GuiGraphics graphics, int p_95529_, int p_95530_, float p_95531_) {
         var pose = graphics.pose();
-        this.renderBackground(graphics);
+        this.renderBackground(graphics, p_95529_, p_95530_, p_95531_);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShaderTexture(0, SCREEN_LOCATION);

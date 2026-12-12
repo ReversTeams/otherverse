@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.mixin;
+import net.minecraft.client.resources.model.ModelResourceLocation;
+import org.spongepowered.asm.mixin.Final;
 
 import com.google.common.collect.Maps;
 import com.mojang.datafixers.util.Pair;
@@ -26,21 +28,21 @@ import java.util.Map;
 public abstract class ModelBakeryInjector implements IModelGetter {
 
     @Shadow
-    private static ItemModelGenerator ITEM_MODEL_GENERATOR;
+    @Final
+    static ItemModelGenerator ITEM_MODEL_GENERATOR;
+
+    @Shadow
+    @Final
+    private Map<ModelResourceLocation, UnbakedModel> topLevelModels;
+
+    public UnbakedModel getTopLevelModelPublic(ModelResourceLocation location) {
+        return topLevelModels.get(location);
+    }
 
     public ItemModelGenerator getItemModelGenerator(){
         return ITEM_MODEL_GENERATOR;
     }
 
-    @Shadow
-    private static final Logger LOGGER = LogUtils.getLogger();
-
-    @Shadow
-    private final Map<ResourceLocation, UnbakedModel> unbakedCache = Maps.newHashMap();
-
-    @Shadow
-    private void loadModel(ResourceLocation p_119363_) throws Exception {
-    }
 
     @Inject(method = "getModel", at = @At("HEAD"), cancellable = true)
     protected void getModel(ResourceLocation resourceLocation, CallbackInfoReturnable<UnbakedModel> returnable) {
@@ -51,7 +53,7 @@ public abstract class ModelBakeryInjector implements IModelGetter {
     }
 
     @Shadow
-    protected BlockModel loadBlockModel(ResourceLocation p_119365_) throws IOException {
+    private BlockModel loadBlockModel(ResourceLocation p_119365_) throws IOException {
         return null;
     }
 

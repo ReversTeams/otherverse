@@ -1,5 +1,7 @@
 package com.shermansplanet.otherverse;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.artifacts.BiomeCodeAssigner;
 import com.shermansplanet.otherverse.binding.FleshbindingManager;
@@ -14,24 +16,24 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmeltingRecipe;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.event.TagsUpdatedEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.server.ServerStartedEvent;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import com.shermansplanet.otherverse.DistExecutor;
+import net.neoforged.fml.common.Mod;
+import com.shermansplanet.otherverse.net.PacketContext;
+import com.shermansplanet.otherverse.net.Target;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class PracticeWorldManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     public static boolean noJeiPending = false;
@@ -82,7 +84,7 @@ public class PracticeWorldManager {
         var allRecipes = sl.getServer().getRecipeManager().getRecipes();
         var smeltingRecipes = new ArrayList<SmeltingRecipe>();
         for(var recipe : allRecipes){
-            if(recipe instanceof SmeltingRecipe sr) smeltingRecipes.add(sr);
+            if(recipe.value() instanceof SmeltingRecipe sr) smeltingRecipes.add(sr);
         }
         SpiritLabeler.analyzeSmeltingRecipes(smeltingRecipes, sl);
         BiomeCodeAssigner.AssignBiomeCodes(sl);
@@ -92,7 +94,7 @@ public class PracticeWorldManager {
     @SubscribeEvent
     public static void playerJoin(PlayerEvent.PlayerLoggedInEvent event) {
         if (worldSetUp && event.getEntity() instanceof ServerPlayer sp) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.PLAYER.with(() -> sp), getUpdateMessage());
+            OtherversePacketHandler.INSTANCE.send(Target.player(sp), getUpdateMessage());
         }
     }
 
@@ -128,7 +130,7 @@ public class PracticeWorldManager {
         LOGGER.debug("WORLD MANAGER: SENDING MESSAGE");
 
         LOGGER.debug("SERVER SENDING...");
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), getUpdateMessage());
+        OtherversePacketHandler.INSTANCE.send(Target.all(), getUpdateMessage());
         LOGGER.debug("SERVER SENT");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
                 {
@@ -165,7 +167,7 @@ public class PracticeWorldManager {
         ImplementManager.preloadImplements();
     }
 
-    public static void onColorsReceived(HashMap<Item, SpiritLabeler.SpiritAmount[]> mappings, NetworkEvent.Context context) {
+    public static void onColorsReceived(HashMap<Item, SpiritLabeler.SpiritAmount[]> mappings, PacketContext context) {
         SpiritLabeler.onColorsUpdated(mappings);
         FleshbindingManager.addWoodTextures();
     }

@@ -11,13 +11,14 @@ public class HeavinessEffect extends MobEffect {
     }
 
     @Override
-    public void applyEffectTick(LivingEntity entity, int p_19468_) {
-        if(entity instanceof Player p && p.isCreative()) return;
+    public boolean applyEffectTick(LivingEntity entity, int p_19468_) {
+        if(entity instanceof Player p && p.isCreative()) return true;
         entity.push(0, -0.25, 0);
+        return true;
     }
 
     @Override
-    public boolean isDurationEffectTick(int p_19455_, int p_19456_) {
+    public boolean shouldApplyEffectTickThisTick(int p_19455_, int p_19456_) {
         return true;
     }
 }

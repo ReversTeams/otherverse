@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.others;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.BindingManager;
@@ -23,12 +24,12 @@ import net.minecraft.world.entity.ai.targeting.TargetingConditions;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PotionItem;
-import net.minecraft.world.item.alchemy.PotionUtils;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.EnumSet;
@@ -82,11 +83,12 @@ public class TyphloticJellyfish extends FlyingMob {
             var pract = FamiliarManager.getPractitionerForFamiliar(this);
             if (!pract.isEmpty()) {
                 var item = BindingManager.getHeldItem(this);
-                var heldEffects = PotionUtils.getMobEffects(item);
+                var heldEffects = new java.util.ArrayList<MobEffectInstance>();
+                item.getOrDefault(DataComponents.POTION_CONTENTS, PotionContents.EMPTY).getAllEffects().forEach(heldEffects::add);
                 var persistentData = this.getPersistentData();
                 if (!heldEffects.isEmpty()) {
                     var firstEffect = heldEffects.get(0);
-                    var key = ForgeRegistries.MOB_EFFECTS.getKey(firstEffect.getEffect());
+                    var key = BuiltInRegistries.MOB_EFFECT.getKey(firstEffect.getEffect().value());
                     if (key != null) {
                         persistentData.putString("lastPotion", key.toString());
                         persistentData.putLong("endTime", firstEffect.getDuration() + level().getGameTime());
@@ -99,14 +101,14 @@ public class TyphloticJellyfish extends FlyingMob {
                 var effect = new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1);
                 if (endTime > level().getGameTime()) {
                     var effectName = persistentData.getString("lastPotion");
-                    var customEffect = ForgeRegistries.MOB_EFFECTS.getValue(ResourceLocation.parse(effectName));
-                    if (customEffect != null) {
-                        effect = new MobEffectInstance(customEffect, 40, persistentData.getInt("lastAmplifier"));
+                    var customEffect = BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.parse(effectName));
+                    if (customEffect.isPresent()) {
+                        effect = new MobEffectInstance(customEffect.get(), 40, persistentData.getInt("lastAmplifier"));
                     }
                 }
                 for (var entity : sl.getEntities(this, this.getBoundingBox().inflate(8))) {
                     if (!(entity instanceof LivingEntity le)) continue;
-                    if (!effect.getEffect().isBeneficial() && BindingManager.isAlliedWith(le, pract)) continue;
+                    if (!effect.getEffect().value().isBeneficial() && BindingManager.isAlliedWith(le, pract)) continue;
                     le.addEffect(effect);
                 }
             }
@@ -223,7 +225,7 @@ public class TyphloticJellyfish extends FlyingMob {
             }
             if (target == null) return;
             attackCooldown--;
-            if (attackCooldown <= 0 && jellyfish.getPerceivedTargetDistanceSquareForMeleeAttack(target) < 1.75f * 1.75f) {
+            if (attackCooldown <= 0 && jellyfish.distanceToSqr(target) < 1.75f * 1.75f) {
                 SelfManager.SelfDrainAttack(jellyfish, target);
                 attackCooldown = 20;
             }

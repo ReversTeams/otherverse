@@ -1,5 +1,7 @@
 package com.shermansplanet.otherverse.familiar;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.implement.ImplementManager;
 import net.minecraft.core.BlockPos;
@@ -12,15 +14,15 @@ import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Block;
-import net.minecraftforge.common.Tags;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 
 import java.util.ArrayDeque;
 import java.util.HashSet;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class TreeStripper {
 
     private static boolean stripping = false;
@@ -57,7 +59,7 @@ public class TreeStripper {
         if (!(state.is(BlockTags.LEAVES)) && !(state.is(BlockTags.LOGS))) return;
         var isLeaves = state.is(BlockTags.LEAVES);
         if (!FamiliarManager.hasFamiliarType(event.getPlayer(), EntityType.PANDA)
-                && !(ImplementManager.isImplement(tool) && tool.is(isLeaves ? Tags.Items.SHEARS : ItemTags.AXES)))
+                && !(ImplementManager.isImplement(tool) && tool.is(isLeaves ? Tags.Items.TOOLS_SHEAR : ItemTags.AXES)))
             return;
         stripping = true;
         for (var pos : getConnectedTree(event, sl, isLeaves ? BlockTags.LEAVES : BlockTags.LOGS)) {

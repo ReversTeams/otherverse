@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.mixin;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.implement.ImplementManager;
 import net.minecraft.nbt.CompoundTag;
@@ -11,17 +12,16 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ItemStack.class)
-public abstract class ItemStackInjector extends net.minecraftforge.common.capabilities.CapabilityProvider<ItemStack> implements net.minecraftforge.common.extensions.IForgeItemStack {
+public abstract class ItemStackInjector {
 
-    @Shadow
-    private CompoundTag tag;
-
-    protected ItemStackInjector(Class<ItemStack> baseClass) {
-        super(baseClass);
+    // ItemStack has no NBT tag field in 1.21: read the custom_data component instead
+    private CompoundTag otherverse$tag() {
+        return ItemData.peekTag((ItemStack) (Object) this);
     }
 
     @Inject(method = "isBarVisible", at = @At("HEAD"), cancellable = true)
     public void onBarVisible(CallbackInfoReturnable<Boolean> ci) {
+        var tag = otherverse$tag();
         if (tag == null) return;
         if (tag.contains("implement_max_uses") || tag.contains("connection_blocker_total")) {
             ci.setReturnValue(true);
@@ -31,6 +31,7 @@ public abstract class ItemStackInjector extends net.minecraftforge.common.capabi
 
     @Inject(method = "getBarWidth", at = @At("HEAD"), cancellable = true)
     public void onBarWidth(CallbackInfoReturnable<Integer> ci) {
+        var tag = otherverse$tag();
         if (tag == null) return;
         if (tag.contains("implement_max_uses")) {
             ci.setReturnValue(Math.round(tag.getInt("implement_remaining_uses") * 13.0F
@@ -45,6 +46,7 @@ public abstract class ItemStackInjector extends net.minecraftforge.common.capabi
 
     @Inject(method = "getBarColor", at = @At("HEAD"), cancellable = true)
     public void onBarColor(CallbackInfoReturnable<Integer> ci) {
+        var tag = otherverse$tag();
         if (tag == null) return;
         if (tag.contains("implement_max_uses")) {
             ci.setReturnValue(ImplementManager.IMPLEMENT_UI_COLOR);
@@ -58,6 +60,6 @@ public abstract class ItemStackInjector extends net.minecraftforge.common.capabi
 
     public boolean canGrindstoneRepair() {
         var self = (ItemStack) (Object) this;
-        return (self.hasTag() && self.getTag().contains("hallow")) || self.getItem().canGrindstoneRepair(self);
+        return (ItemData.hasTag(self) && ItemData.peekTag(self).contains("hallow")) || self.getItem().canGrindstoneRepair(self);
     }
 }

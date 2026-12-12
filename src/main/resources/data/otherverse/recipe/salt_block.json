@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": {
+      "item": "otherverse:salt"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "otherverse:salt_block"
+  }
+}

@@ -1,7 +1,7 @@
 {
     "name": "Endermite",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'endermite'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'endermite'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

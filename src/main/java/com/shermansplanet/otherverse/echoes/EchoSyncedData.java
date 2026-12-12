@@ -1,32 +1,27 @@
 package com.shermansplanet.otherverse.echoes;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import javax.annotation.Nullable;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class EchoSyncedData extends EchoData {
 
   private SynchedEntityData dataManager;
 
+  /** Wraps the already-built synced data (1.21 defines entries up front through a Builder). */
   public EchoSyncedData(SynchedEntityData dataManager) {
     super();
-    register(dataManager);
-  }
-
-  public EchoSyncedData(SynchedEntityData dataManager, EntityType<?> innerEntity) {
-    super(innerEntity);
-    register(dataManager);
-  }
-
-  public void register(SynchedEntityData dataManager) {
     this.dataManager = dataManager;
-    EntityType<?> innerEntity = super.getInnerEntityType();
-    dataManager.define(EchoEntity.WATCHERID_INNER,
-        innerEntity == null ? "" : ForgeRegistries.ENTITY_TYPES.getKey(innerEntity).toString());
-    dataManager.define(EchoEntity.WATCHERID_PLAYERID, super.getPlayerId());
-    dataManager.define(EchoEntity.WATCHERID_PLAYERNAME, super.getPlayerName());
+  }
+
+  /** Called from EchoEntity#defineSynchedData(Builder): same defaults as the 1.20 register(). */
+  public static void define(SynchedEntityData.Builder builder, @Nullable EntityType<?> innerEntity) {
+    builder.define(EchoEntity.WATCHERID_INNER,
+        innerEntity == null ? "" : BuiltInRegistries.ENTITY_TYPE.getKey(innerEntity).toString());
+    builder.define(EchoEntity.WATCHERID_PLAYERID, "");
+    builder.define(EchoEntity.WATCHERID_PLAYERNAME, "");
   }
 
   @Nullable
@@ -34,12 +29,12 @@ public class EchoSyncedData extends EchoData {
   public EntityType<?> getInnerEntityType() {
     String entityName = dataManager.get(EchoEntity.WATCHERID_INNER);
     return entityName.isEmpty() ? null
-        : ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.parse(entityName));
+        : BuiltInRegistries.ENTITY_TYPE.get(ResourceLocation.parse(entityName));
   }
 
   @Override
   public void setInnerEntityType(EntityType<?> innerEntityType) {
-    dataManager.set(EchoEntity.WATCHERID_INNER, innerEntityType == null ? "" : ForgeRegistries.ENTITY_TYPES.getKey(innerEntityType).toString());
+    dataManager.set(EchoEntity.WATCHERID_INNER, innerEntityType == null ? "" : BuiltInRegistries.ENTITY_TYPE.getKey(innerEntityType).toString());
   }
 
   @Override

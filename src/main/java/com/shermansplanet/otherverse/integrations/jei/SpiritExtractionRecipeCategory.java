@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.integrations.jei;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.shermansplanet.otherverse.Otherverse;
@@ -26,7 +28,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class SpiritExtractionRecipeCategory implements IRecipeCategory<SpiritExtractionRecipe> {
 
@@ -44,7 +45,7 @@ public class SpiritExtractionRecipeCategory implements IRecipeCategory<SpiritExt
     public SpiritExtractionRecipeCategory(IGuiHelper guiHelper) {
         background = guiHelper.createBlankDrawable(120, 20);
         localizedName = Component.translatable("otherverse.jei.spirit_extraction");
-        renderStack.getOrCreateTag().putBoolean("RenderFull", true);
+        ItemData.getOrCreateTag(renderStack).putBoolean("RenderFull", true);
         icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, renderStack.copy());
         this.guiHelper = guiHelper;
 
@@ -123,7 +124,7 @@ public class SpiritExtractionRecipeCategory implements IRecipeCategory<SpiritExt
         var totalColor = 0x333333;
         var implementData = ImplementManager.getImplementData(Minecraft.getInstance().player);
         if (!implementData.isEmpty()
-                && ForgeRegistries.ITEMS.getValue(ResourceLocation.parse(implementData.getString("item"))) == Items.BUCKET) {
+                && BuiltInRegistries.ITEM.get(ResourceLocation.parse(implementData.getString("item"))) == Items.BUCKET) {
             total = (int) (total * ImplementManager.BUCKET_BONUS);
             totalColor = ImplementManager.IMPLEMENT_UI_COLOR;
         }

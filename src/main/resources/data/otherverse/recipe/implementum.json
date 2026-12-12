@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "a!b",
+    "!c!",
+    "d!e"
+  ],
+  "key": {
+    "!": {
+      "item": "minecraft:book"
+    },
+    "a": {
+      "item": "minecraft:stone_axe"
+    },
+    "b": {
+      "item": "minecraft:stone_sword"
+    },
+    "c": {
+      "item": "minecraft:stone_pickaxe"
+    },
+    "d": {
+      "item": "minecraft:stone_shovel"
+    },
+    "e": {
+      "item": "minecraft:stone_hoe"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "patchouli:guide_book",
+    "components": {
+      "patchouli:book": "otherverse:implementum"
+    }
+  }
+}

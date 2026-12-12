@@ -35,7 +35,7 @@ public class TrustTreeFeature extends Feature<NoneFeatureConfiguration> {
             Blocks.ALLIUM.defaultBlockState(),
             Blocks.LILAC.defaultBlockState(),
             Blocks.PITCHER_PLANT.defaultBlockState(),
-            Blocks.GRASS.defaultBlockState()
+            Blocks.SHORT_GRASS.defaultBlockState()
     };
 
     @Override

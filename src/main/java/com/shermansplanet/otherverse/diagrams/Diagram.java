@@ -543,7 +543,7 @@ public class Diagram {
     }
 
     public boolean processMobInFocus(ServerLevel sl, Mob mob, BlockFocus focus) {
-        if (mob.isRemoved() || !mob.isAddedToWorld()) {
+        if (mob.isRemoved() || !mob.isAddedToLevel()) {
             focus.mostRecentMob = null;
             return false;
         }

@@ -11,8 +11,8 @@ import net.minecraft.client.resources.model.Material;
 import net.minecraft.client.resources.model.UnbakedModel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
 
 import java.util.*;
 import java.util.stream.Stream;
@@ -75,7 +75,7 @@ public class HallowTextureManager extends TextureAtlasHolder {
         var anim = ((IAnimatedTextureGetter) (contents)).getAnimationMetadata();
 
         var sprite = new DynamicSprite(
-                ATLAS_LOCATION, new SpriteContents(tex.loc, anim.calculateFrameSize(subTextureData.width, subTextureData.height), ((DynamicTexture) tex.texture).getPixels(), anim, contents.forgeMeta),
+                ATLAS_LOCATION, new SpriteContents(tex.loc, anim.calculateFrameSize(subTextureData.width, subTextureData.height), ((DynamicTexture) tex.texture).getPixels(), contents.metadata()),
                 tex.width, tex.height, 0, subTextureData.yOffset
         );
         spriteCache.put(material.texture(), sprite);

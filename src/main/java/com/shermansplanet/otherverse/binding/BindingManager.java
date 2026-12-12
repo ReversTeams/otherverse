@@ -1,5 +1,11 @@
 package com.shermansplanet.otherverse.binding;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraft.world.entity.LivingEntity;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.OtherverseClientPacketHandler;
@@ -41,26 +47,25 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.PartEntity;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.EntityMobGriefingEvent;
-import net.minecraftforge.event.entity.EntityTeleportEvent.EnderEntity;
-import net.minecraftforge.event.entity.living.*;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
-import net.minecraftforge.network.NetworkEvent;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.entity.PartEntity;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
+import net.neoforged.neoforge.event.entity.EntityTeleportEvent.EnderEntity;
+import net.neoforged.neoforge.event.entity.living.*;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
+import com.shermansplanet.otherverse.net.PacketContext;
+import com.shermansplanet.otherverse.net.Target;
 import org.slf4j.Logger;
 
 import java.util.*;
 import java.util.function.Supplier;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.GAME)
 public class BindingManager {
     private static final Logger LOGGER = LogUtils.getLogger();
     private static long lastGiveAttempt;
@@ -81,8 +86,9 @@ public class BindingManager {
     }
 
     @SubscribeEvent
-    public static void onVexTick(LivingEvent.LivingTickEvent event) {
-        var e = event.getEntity();
+    public static void onVexTick(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        var e = ((LivingEntity) event.getEntity());
         if (e.getType() != EntityType.VEX) return;
         for (var other : e.level().getEntities(e, e.getBoundingBox().inflate(0.5f))) {
             if (other instanceof ItemEntity ie && ie.getItem().is(OtherverseItems.SALT.get())) {
@@ -93,7 +99,7 @@ public class BindingManager {
     }
 
     @SubscribeEvent
-    public static void onHurt(LivingHurtEvent event) {
+    public static void onHurt(LivingIncomingDamageEvent event) {
         var e = event.getEntity();
         if (event.getSource().is(DamageTypes.IN_WALL) && e.getEyeHeight() <= 1f && isBoundOrContracted(e)) {
             var ogPos = e.blockPosition();
@@ -155,10 +161,10 @@ public class BindingManager {
             var entityType = IdolItem.getType(event.getItemStack());
             if (entityType == null) return;
             event.getToolTip().add(entityType.getDescription());
-            if (event.getItemStack().getTag().contains("mob_data")) {
+            if (ItemData.getTag(event.getItemStack()).contains("mob_data")) {
                 try {
                     int maxHp = (int) DefaultAttributes.getSupplier((EntityType<? extends LivingEntity>) entityType).getValue(Attributes.MAX_HEALTH);
-                    int hp = (int) event.getItemStack().getTag().getCompound("mob_data").getCompound("EntityTag").getFloat("Health");
+                    int hp = (int) ItemData.getTag(event.getItemStack()).getCompound("mob_data").getCompound("EntityTag").getFloat("Health");
                     event.getToolTip().add(Component.translatable("otherverse.tooltip.idol_health", hp, maxHp));
                 } catch (Exception ignored) {
                 }
@@ -169,7 +175,7 @@ public class BindingManager {
     @SubscribeEvent
     public static void onGrief(EntityMobGriefingEvent event) {
         if (event.getEntity() != null && event.getEntity().getType() == EntityType.ENDERMAN && BindingManager.isBoundOrContracted((LivingEntity) event.getEntity())) {
-            event.setResult(Event.Result.DENY);
+            event.setCanGrief(false);
         }
     }
 
@@ -221,7 +227,7 @@ public class BindingManager {
                 return false;
             }
         }
-        if (OtherverseConfig.UNBINDABLE_MOBS.get().contains(ForgeRegistries.ENTITY_TYPES.getKey(mob.getType()).toString())) {
+        if (OtherverseConfig.UNBINDABLE_MOBS.get().contains(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString())) {
             return false;
         }
         if (!rebinding && mob instanceof WitherBoss wither && (wither.getInvulnerableTicks() > 0 || !wither.isPowered())) {
@@ -278,7 +284,7 @@ public class BindingManager {
     }
 
     @SubscribeEvent
-    public static void onEntityHurt(LivingDamageEvent event) {
+    public static void onEntityHurt(LivingIncomingDamageEvent event) {
         tryRefreshDiagram(event.getEntity());
     }
 
@@ -325,7 +331,7 @@ public class BindingManager {
             }
             if (mob.getPersistentData().contains("construct_type")) {
                 var message = new BindingUpdateMessage(mob, BindingUpdateMessage.BindingUpdateType.CONTRACT, mob.getPersistentData(), BindingUpdateMessage.BindingType.UNBOUND, true);
-                OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), message);
+                OtherversePacketHandler.INSTANCE.send(Target.all(), message);
                 DiagramManager.getOrCreateLevelData(sl).cacheMessage(message);
             }
         } else {
@@ -354,7 +360,7 @@ public class BindingManager {
             boundGoal.loadUnboundContract();
             mob.goalSelector.addGoal(-1, boundGoal);
         }
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new BindingUpdateMessage(mob, BindingUpdateMessage.BindingUpdateType.CONTRACT, mob.getPersistentData(), BindingUpdateMessage.BindingType.UNBOUND, !fromClick));
     }
 
@@ -426,11 +432,11 @@ public class BindingManager {
         for (var goal : mob.goalSelector.getAvailableGoals()) {
             goal.stop();
         }
-        var typestring = ForgeRegistries.ENTITY_TYPES.getKey(mob.getType()).toString();
+        var typestring = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString();
         if (typestring.equals("enemyexpansion:vampire") || typestring.equals("enemyexpansion:vampflyer") || typestring.equals("enemyexpansion:vampbiter")
                 || typestring.equals("enemyexpansion:troll") || typestring.equals("enemyexpansion:trollenraged")) {
-            var morphlock = ForgeRegistries.MOB_EFFECTS.getValue(ResourceLocation.fromNamespaceAndPath("enemyexpansion", "morphlocked"));
-            mob.addEffect(new MobEffectInstance(morphlock, 20 * 60 * 60 * 999, 0, false, false, false));
+            BuiltInRegistries.MOB_EFFECT.getHolder(ResourceLocation.fromNamespaceAndPath("enemyexpansion", "morphlocked")).ifPresent(morphlock ->
+                    mob.addEffect(new MobEffectInstance(morphlock, 20 * 60 * 60 * 999, 0, false, false, false)));
         }
         BoundGoal boundGoal = new BoundGoal(mob, binding);
         mob.goalSelector.addGoal(-1, boundGoal);
@@ -456,7 +462,7 @@ public class BindingManager {
                         Otherverse.ADVANCEMENTS.trigger(sp, "bind_wither");
                     } else if (t.equals(EntityType.WARDEN)) {
                         Otherverse.ADVANCEMENTS.trigger(sp, "bind_warden");
-                    } else if (ForgeRegistries.ENTITY_TYPES.getKey(t).getPath().equals("hullbreaker")) {
+                    } else if (BuiltInRegistries.ENTITY_TYPE.getKey(t).getPath().equals("hullbreaker")) {
                         Otherverse.ADVANCEMENTS.trigger(sp, "bind_hullbreaker");
                     }
                 }
@@ -568,7 +574,7 @@ public class BindingManager {
         mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200));
         mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 200));
         if (mob.level() instanceof ServerLevel sl) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+            OtherversePacketHandler.INSTANCE.send(Target.all(),
                     new BindingUpdateMessage(mob, BindingUpdateMessage.BindingUpdateType.BREAK, BindingUpdateMessage.BindingType.UNBOUND, false));
         } else {
             LOGGER.error("BREAKING BINDING ON CLIENT LEVEL");
@@ -610,7 +616,6 @@ public class BindingManager {
         }
 
         if (event.getEntity().isCreative() && item.is(OtherverseItems.SPAWN_ALTAR.get())) {
-            event.setResult(Event.Result.ALLOW);
             ArtifactManager.setEntity(item, target.getType());
             return;
         }
@@ -661,7 +666,7 @@ public class BindingManager {
         return false;
     }
 
-    public static void onExchangeItem(GiveItemMessage msg, Supplier<NetworkEvent.Context> ctx) {
+    public static void onExchangeItem(GiveItemMessage msg, Supplier<PacketContext> ctx) {
         var player = ctx.get().getSender();
         var target = player.level().getEntity(msg.mobId);
         if (target instanceof PartEntity<?> ep) {

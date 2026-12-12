@@ -1,7 +1,7 @@
 {
     "name": "Phantom",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'phantom'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'phantom'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

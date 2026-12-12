@@ -1,5 +1,15 @@
 package com.shermansplanet.otherverse.sympathy;
+import com.shermansplanet.otherverse.Enchants;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.core.component.DataComponents;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.binding.BindingManager;
@@ -35,32 +45,30 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.living.LivingHealEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.ItemTooltipEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
-import net.minecraftforge.event.server.ServerStartedEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.Event;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 import top.theillusivec4.curios.api.CuriosApi;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME)
 public class SympathyManager {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     @SubscribeEvent(priority = EventPriority.HIGH)
-    public static void onHurt(LivingHurtEvent event) {
+    public static void onHurt(LivingIncomingDamageEvent event) {
         event.setAmount(-onHpChange(event.getEntity(), -event.getAmount(), event.getSource()));
         var src = event.getSource().getEntity();
         if (!(src instanceof LivingEntity le)) return;
@@ -68,8 +76,8 @@ public class SympathyManager {
         var bloodySpindle = OtherverseItems.SPINDLE_BLOODY.get();
         if (!(spindle.getItem() instanceof SpindleItem) && !spindle.is(bloodySpindle)) return;
         var newstack = new ItemStack(bloodySpindle, spindle.getCount());
-        newstack.getOrCreateTag().putString("sympathy_target", getKeyFor(event.getEntity()));
-        newstack.getOrCreateTag().putString("sympathy_label", event.getEntity().getType().getDescriptionId());
+        ItemData.getOrCreateTag(newstack).putString("sympathy_target", getKeyFor(event.getEntity()));
+        ItemData.getOrCreateTag(newstack).putString("sympathy_label", event.getEntity().getType().getDescriptionId());
         le.setItemSlot(EquipmentSlot.MAINHAND, newstack);
     }
 
@@ -79,18 +87,18 @@ public class SympathyManager {
         var item = player.getMainHandItem();
         if (!item.is(Items.ENCHANTED_BOOK)) return;
         if (event.getEntity().getMaxHealth() < 20) return;
-        var isMending = EnchantedBookItem.getEnchantments(item).stream().anyMatch(t -> {
-            var op = BuiltInRegistries.ENCHANTMENT.getOptional(EnchantmentHelper.getEnchantmentId((CompoundTag) t));
-            return op.filter(enchantment -> enchantment == Enchantments.MENDING).isPresent();
-        });
+        var isMending = item.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).keySet().stream()
+                .anyMatch(enchantment -> enchantment.is(Enchantments.MENDING));
         if (!isMending) return;
-        var newItem = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(Otherverse.BLOOD_MENDING.get(), 1));
+        var bloodMending = Enchants.get(player.registryAccess(), Otherverse.BLOOD_MENDING);
+        if (bloodMending == null) return;
+        var newItem = EnchantedBookItem.createForEnchantment(new EnchantmentInstance(bloodMending, 1));
         player.setItemInHand(InteractionHand.MAIN_HAND, newItem);
     }
 
     @SubscribeEvent
-    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer sp)) return;
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         if (sp.level().getGameTime() % 20 == 0) {
             if (sp.getHealth() <= 1) return;
             for (var stack : sp.getInventory().items) {
@@ -99,7 +107,7 @@ public class SympathyManager {
             }
             var curioInv = CuriosApi.getCuriosInventory(sp);
             if (curioInv.isPresent()) {
-                for (Map.Entry<String, ICurioStacksHandler> entry : curioInv.resolve().get().getCurios().entrySet()) {
+                for (Map.Entry<String, ICurioStacksHandler> entry : curioInv.get().getCurios().entrySet()) {
                     ICurioStacksHandler curioInventory = entry.getValue();
                     var stacks = curioInventory.getStacks();
                     for (var i = 0; i < stacks.getSlots(); i++) {
@@ -112,8 +120,9 @@ public class SympathyManager {
     }
 
     @SubscribeEvent
-    public static void onMobTick(LivingEvent.LivingTickEvent event) {
-        if (!(event.getEntity() instanceof Mob mob) || !(mob.level() instanceof ServerLevel sl)) return;
+    public static void onMobTick(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        if (!(((LivingEntity) event.getEntity()) instanceof Mob mob) || !(mob.level() instanceof ServerLevel sl)) return;
         if (sl.getGameTime() % 60 != Math.abs(mob.getId()) % 60) return;
         if(BindingManager.isBoundOrContracted(mob)) return;
         if (mob.getHealth() <= 1) return;
@@ -124,7 +133,7 @@ public class SympathyManager {
     }
 
     public static void tryBloodMend(LivingEntity le, ItemStack stack) {
-        if (!stack.isDamageableItem() || stack.getEnchantmentLevel(Otherverse.BLOOD_MENDING.get()) == 0) return;
+        if (!stack.isDamageableItem() || Enchants.level(stack, Otherverse.BLOOD_MENDING) == 0) return;
         var damage = stack.getDamageValue();
         var healthPerDamage = 0.7f;
         if (damage < stack.getMaxDamage() / 3) return;
@@ -143,7 +152,7 @@ public class SympathyManager {
     @SubscribeEvent
     public static void spindleTooltip(ItemTooltipEvent event) {
         if (!event.getItemStack().is(OtherverseItems.SPINDLE_BLOODY.get())) return;
-        var tag = event.getItemStack().getOrCreateTag();
+        var tag = ItemData.getOrCreateTag(event.getItemStack());
         if (tag.getBoolean("can_summon"))
             event.getToolTip().add(Component.translatable("otherverse.tooltip.spindle.can_summon"));
         if (tag.getBoolean("can_bind_remotely"))
@@ -171,8 +180,8 @@ public class SympathyManager {
         var state = event.getEntity().level().getBlockState(bindPos);
         if (state.getBlock() == OtherverseBlocks.CHALK_LINE.get()) return;
         var col = SpindleItem.getDyeColor(event.getItemStack().getItem());
-        event.setUseBlock(Event.Result.DENY);
-        event.setUseItem(Event.Result.DENY);
+        event.setUseBlock(TriState.FALSE);
+        event.setUseItem(TriState.FALSE);
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (state.getBlock() == OtherverseBlocks.WEB_OF_FATE.get()) {
@@ -236,7 +245,7 @@ public class SympathyManager {
                     if (!cc.getItem().is(OtherverseItems.SELF.get()) || !Objects.equals(cc.player, key)) continue;
                 } else {
                     if (!cc.getItem().is(OtherverseItems.SPINDLE_BLOODY.get())
-                            || !Objects.equals(cc.getItem().getTag().getString("sympathy_target"), key))
+                            || !Objects.equals(ItemData.getTag(cc.getItem()).getString("sympathy_target"), key))
                         continue;
                 }
                 validPositions.add(pos);
@@ -298,7 +307,7 @@ public class SympathyManager {
         if (otherDelta == 0) return delta;
         Entity otherEntity = null;
         if (isSpindle) {
-            otherEntity = getEntityByUniqueId(spindleCircle.getItem().getTag().getString("sympathy_target"), sl);
+            otherEntity = getEntityByUniqueId(ItemData.getTag(spindleCircle.getItem()).getString("sympathy_target"), sl);
         } else {
             for (var player : level.players()) {
                 if (player.getGameProfile().getName().equals(spindleCircle.player)) {
@@ -319,8 +328,8 @@ public class SympathyManager {
     @SubscribeEvent
     public static void onTooltip(ItemTooltipEvent event) {
         if (!event.getItemStack().is(OtherverseItems.SPINDLE_BLOODY.get())) return;
-        if (!event.getItemStack().hasTag() || !event.getItemStack().getTag().contains("sympathy_label")) return;
-        var spindleTag = event.getItemStack().getTag();
+        if (!ItemData.hasTag(event.getItemStack()) || !ItemData.getTag(event.getItemStack()).contains("sympathy_label")) return;
+        var spindleTag = ItemData.getTag(event.getItemStack());
         var label = spindleTag.getString("sympathy_label");
         event.getToolTip().add(Component.translatable("otherverse.tooltip.sympathy_target", Component.translatable(label))
                 .withStyle(Style.EMPTY.withColor(0xaaaaaa).withItalic(true)));
@@ -365,7 +374,7 @@ public class SympathyManager {
         }
         for (ServerLevel level : sl.getServer().getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
-                if (entity.isAddedToWorld() && entity.getUUID().toString().equals(uniqueId)) {
+                if (entity.isAddedToLevel() && entity.getUUID().toString().equals(uniqueId)) {
                     entitiesByUUID.put(uniqueId, entity);
                     return entity;
                 }
@@ -376,7 +385,7 @@ public class SympathyManager {
     }
 
     public static void tryBindFromSpindleItem(ItemStack item, ServerLevel sl, AABB bb) {
-        var entity = getEntityByUniqueId(item.getOrCreateTag().getString("sympathy_target"), sl);
+        var entity = getEntityByUniqueId(ItemData.getOrCreateTag(item).getString("sympathy_target"), sl);
         if (!(entity instanceof Mob mob)) return;
         for (var focus : DiagramManager.getFociInBoundingBox(DiagramManager.getOrCreateLevelData(sl), bb)) {
             DiagramManager.onMobInFocus(mob, focus, sl);

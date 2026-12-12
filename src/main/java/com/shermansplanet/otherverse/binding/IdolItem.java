@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.binding;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -18,8 +20,7 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraftforge.client.extensions.common.IClientItemExtensions;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
 import java.util.HashSet;
 import java.util.function.Consumer;
@@ -36,14 +37,14 @@ public class IdolItem extends Item {
         ItemStack stack = useCtx.getItemInHand();
         var type = getType(stack);
         var location = useCtx.getClickLocation();
-        if (!stack.hasTag() || !stack.getTag().contains("material")) {
+        if (!ItemData.hasTag(stack) || !ItemData.getTag(stack).contains("material")) {
             var entity = type.create(sp.level());
             entity.setPos(location);
             sp.level().addFreshEntity(entity);
         } else {
-            FamiliarManager.makeMobFromTag(type, stack.getTag(), location, sp.serverLevel());
+            FamiliarManager.makeMobFromTag(type, ItemData.getTag(stack), location, sp.serverLevel());
             stack.shrink(1);
-            if (stack.getTag().getString("material").equals("otherverse:cinnabar_block")) {
+            if (ItemData.getTag(stack).getString("material").equals("otherverse:cinnabar_block")) {
                 var player = useCtx.getPlayer();
                 var item = new ItemStack(OtherverseItems.CINNABAR_BLOCK.get(), 1);
                 if (!player.addItem(item)) {
@@ -58,7 +59,7 @@ public class IdolItem extends Item {
     public static EntityType<?> getType(ItemStack stack) {
         var type = MobBindingInfluenceUtils.typesByIdol.get(stack);
         if (type == null) {
-            var tag = stack.getTag();
+            var tag = ItemData.getTag(stack);
             if (tag == null) {
                 return null;
             }
@@ -73,14 +74,12 @@ public class IdolItem extends Item {
         data.put("EntityTag", mob.saveWithoutId(new CompoundTag()));
         var tag = new CompoundTag();
         tag.put("mob_data", data);
-        var loc = ForgeRegistries.ENTITY_TYPES.getKey(mob.getType());
+        var loc = BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType());
         tag.putString("entity_type_namespace", loc.getNamespace());
         tag.putString("entity_type_path", loc.getPath());
         var heldItem = BindingManager.getHeldItem(mob);
         if (!heldItem.isEmpty()) {
-            var nbt = new CompoundTag();
-            heldItem.save(nbt);
-            tag.put("held_item", nbt);
+            tag.put("held_item", heldItem.save(mob.registryAccess()));
         }
         return tag;
     }
@@ -103,18 +102,9 @@ public class IdolItem extends Item {
             }
         }
         var stack = new ItemStack(OtherverseItems.IDOL.get(), 1);
-        stack.setTag(tag);
+        ItemData.setTag(stack, tag);
         return stack;
     }
 
-    @Override
-    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
-        consumer.accept(new IClientItemExtensions() {
-
-            @Override
-            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                return IdolRenderer.instance;
-            }
-        });
-    }
+    // Custom renderer is registered in ClientEvents#registerClientExtensions (1.21)
 }

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.binding;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.google.common.collect.ImmutableList;
 import com.mojang.logging.LogUtils;
@@ -51,7 +52,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.network.PacketDistributor;
+import com.shermansplanet.otherverse.net.Target;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
@@ -229,7 +230,7 @@ public class BoundGoal extends Goal {
                 tickContract();
                 if (isTamed && cooldown == 1000) {
                     cooldown = 0;
-                    OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+                    OtherversePacketHandler.INSTANCE.send(Target.all(),
                             new BindingUpdateMessage(mob, BindingUpdateMessage.BindingUpdateType.CONTRACT, mob.getPersistentData(), BindingUpdateMessage.BindingType.UNBOUND, true));
                 }
             }
@@ -275,10 +276,10 @@ public class BoundGoal extends Goal {
             if (MobBindingInfluenceUtils.GetInfluence(mob, influence, visitedMobs) * (binding.isPositive ? 1 : -1) >= 0) {
                 continue;
             }
-            if (itemStack.hasTag()) {
-                var tag = itemStack.getTag();
+            if (ItemData.hasTag(itemStack)) {
+                var tag = ItemData.getTag(itemStack);
                 var isTablet = tag.contains("linked_position_x");
-                if (isTablet || itemStack.getTag().contains("hallow")) {
+                if (isTablet || ItemData.getTag(itemStack).contains("hallow")) {
                     var spiritType = Spirits.spiritsByLabel.get(isTablet ? tag.getString("spirit_type") : tag.getCompound("hallow").getString("spirit_type"));
                     var spent = influence.drainHallow(spiritType, SPIRIT_DRAIN, true, true);
                     if (spent < SPIRIT_DRAIN) continue;
@@ -295,8 +296,8 @@ public class BoundGoal extends Goal {
         IFocus mostUniqueFocus = getMostUniqueFocus(foci);
 
         ItemStack mostUniqueItem = mostUniqueFocus.getItem();
-        if (mostUniqueItem.hasTag() && (mostUniqueItem.getTag().contains("hallow") || mostUniqueItem.getTag().contains("linked_position_x"))) {
-            var tag = mostUniqueItem.getTag();
+        if (ItemData.hasTag(mostUniqueItem) && (ItemData.getTag(mostUniqueItem).contains("hallow") || ItemData.getTag(mostUniqueItem).contains("linked_position_x"))) {
+            var tag = ItemData.getTag(mostUniqueItem);
             var isTablet = tag.contains("linked_position_x");
             mostUniqueFocus.drainHallow(Spirits.spiritsByLabel.get((isTablet ? tag : tag.getCompound("hallow")).getString("spirit_type")), SPIRIT_DRAIN, true, false);
         } else if (mostUniqueItem.getItem() instanceof IdolItem) {
@@ -329,7 +330,7 @@ public class BoundGoal extends Goal {
 
     private void subdueTarget(ItemStack held) {
         if (!(mob.level() instanceof ServerLevel sl)) return;
-        var target = SympathyManager.getEntityByUniqueId(held.getTag().getString("sympathy_target"), sl);
+        var target = SympathyManager.getEntityByUniqueId(ItemData.getTag(held).getString("sympathy_target"), sl);
         if (target == null || (target instanceof Mob m && (m.isDeadOrDying() || m.isRemoved()))) {
             ItemEntity itementity = new ItemEntity(sl,
                     mob.getX(0.5f), mob.getY(0.5f), mob.getZ(0.5f),
@@ -448,14 +449,14 @@ public class BoundGoal extends Goal {
         if (practitioner == null) getPractitioner();
 
         if (isPiglin) {
-            LootTable loottable = sl.getServer().getLootData().getLootTable(BuiltInLootTables.PIGLIN_BARTERING);
+            LootTable loottable = sl.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.PIGLIN_BARTERING);
             list = loottable.getRandomItems(new LootParams.Builder(sl).withParameter(LootContextParams.THIS_ENTITY, mob).create(LootContextParamSets.PIGLIN_BARTER));
         } else if (practitioner != null) {
             var tempFishingHook = new FishingHook(practitioner, mob.level(), 0, 0);
             LootParams.Builder lootcontext$builder = (new LootParams.Builder(sl)).withParameter(LootContextParams.ORIGIN, mob.position()).withParameter(LootContextParams.TOOL, Items.FISHING_ROD.getDefaultInstance())
                     .withParameter(LootContextParams.THIS_ENTITY, tempFishingHook).withLuck(0f);
-            lootcontext$builder.withParameter(LootContextParams.KILLER_ENTITY, mob).withParameter(LootContextParams.THIS_ENTITY, tempFishingHook);
-            LootTable loottable = sl.getServer().getLootData().getLootTable(BuiltInLootTables.FISHING);
+            lootcontext$builder.withParameter(LootContextParams.ATTACKING_ENTITY, mob).withParameter(LootContextParams.THIS_ENTITY, tempFishingHook);
+            LootTable loottable = sl.getServer().reloadableRegistries().getLootTable(BuiltInLootTables.FISHING);
             list = loottable.getRandomItems(lootcontext$builder.create(LootContextParamSets.FISHING));
             tempFishingHook.discard();
         }

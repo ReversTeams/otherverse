@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.sympathy;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.registries.OtherverseItems;
 import net.minecraft.core.particles.ParticleTypes;
@@ -25,7 +26,7 @@ public class BloodySpindleItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        var tag = stack.getOrCreateTag();
+        var tag = ItemData.getOrCreateTag(stack);
         if (!tag.getBoolean("can_summon")) return InteractionResultHolder.pass(stack);
         putSummonLoc(tag, player.getEyePosition().add(player.getLookAngle().scale(2)));
         player.startUsingItem(hand);
@@ -34,7 +35,7 @@ public class BloodySpindleItem extends Item {
 
     @Override
     public InteractionResult useOn(UseOnContext ctx) {
-        var tag = ctx.getItemInHand().getOrCreateTag();
+        var tag = ItemData.getOrCreateTag(ctx.getItemInHand());
         if (!tag.getBoolean("can_summon")) return InteractionResult.PASS;
         putSummonLoc(tag, ctx.getClickLocation());
         ctx.getPlayer().startUsingItem(ctx.getHand());
@@ -56,7 +57,7 @@ public class BloodySpindleItem extends Item {
     }
 
     @Override
-    public int getUseDuration(ItemStack p_41454_) {
+    public int getUseDuration(ItemStack p_41454_, LivingEntity entity) {
         return 25;
     }
 
@@ -67,7 +68,7 @@ public class BloodySpindleItem extends Item {
 
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity player) {
         if (!(level instanceof ServerLevel sl) || !(player instanceof ServerPlayer sp)) return stack;
-        var tag = stack.getTag();
+        var tag = ItemData.getTag(stack);
         var entity = SympathyManager.getEntityByUniqueId(tag.getString("sympathy_target"), sl);
         if (entity == null) return stack;
         var position = getSummonLoc(tag);
@@ -82,7 +83,7 @@ public class BloodySpindleItem extends Item {
 
     public void onUseTick(Level level, LivingEntity player, ItemStack stack, int ticks) {
         if (ticks % 4 != 0 || !level.isClientSide()) return;
-        var tag = stack.getTag();
+        var tag = ItemData.getTag(stack);
         level.addParticle(ParticleTypes.SOUL, tag.getFloat("summon_x"),
                 tag.getFloat("summon_y"),
                 tag.getFloat("summon_z"),

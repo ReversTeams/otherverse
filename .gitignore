@@ -27,3 +27,7 @@ forge*changelog.txt
 
 # macOS
 .DS_Store
+
+# NeoForge dev runs
+runs
+run-data

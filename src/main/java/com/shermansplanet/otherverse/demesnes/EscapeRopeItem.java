@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.minecraft.world.level.portal.DimensionTransition;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.diagrams.DiagramManager;
@@ -21,9 +23,7 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.ITeleporter;
 import org.slf4j.Logger;
 
 import java.util.concurrent.TimeUnit;
@@ -61,7 +61,7 @@ public class EscapeRopeItem extends Item {
 
         var playerLevelId = DiagramManager.getDimensionHash(level);
         if (demesne != null && DemesnesManager.getData(sl, BlockPos.containing(pos)) == demesne) {
-            var tag = itemstack.getOrCreateTag();
+            var tag = ItemData.getOrCreateTag(itemstack);
             tag.putFloat("escape_rope_x", (float) pos.x);
             tag.putFloat("escape_rope_y", (float) pos.y);
             tag.putFloat("escape_rope_z", (float) pos.z);
@@ -75,7 +75,7 @@ public class EscapeRopeItem extends Item {
             return InteractionResultHolder.consume(itemstack);
         }
 
-        if (!itemstack.hasTag() || !itemstack.getTag().contains("escape_rope_x")) {
+        if (!ItemData.hasTag(itemstack) || !ItemData.getTag(itemstack).contains("escape_rope_x")) {
             if (player instanceof ServerPlayer sp && sp.level().dimension().location().getPath().equals("ruins")) {
                 if (!player.getAbilities().instabuild) {
                     itemstack.shrink(1);
@@ -111,11 +111,11 @@ public class EscapeRopeItem extends Item {
 
         var destLevel = DiagramManager.levelFromHash(sl, demesne.levelId);
 
-        if (itemstack.hasTag() && itemstack.getTag().contains("escape_rope_x")) {
-            var newx = itemstack.getTag().getFloat("escape_rope_x");
-            var newy = itemstack.getTag().getFloat("escape_rope_y");
-            var newz = itemstack.getTag().getFloat("escape_rope_z");
-            var levelId = itemstack.getTag().getInt("level_id");
+        if (ItemData.hasTag(itemstack) && ItemData.getTag(itemstack).contains("escape_rope_x")) {
+            var newx = ItemData.getTag(itemstack).getFloat("escape_rope_x");
+            var newy = ItemData.getTag(itemstack).getFloat("escape_rope_y");
+            var newz = ItemData.getTag(itemstack).getFloat("escape_rope_z");
+            var levelId = ItemData.getTag(itemstack).getInt("level_id");
             if (levelId == demesne.levelId && DemesnesManager.getData(destLevel, BlockPos.containing(newx, newy, newz)) == demesne) {
                 x = newx;
                 y = newy;
@@ -127,36 +127,27 @@ public class EscapeRopeItem extends Item {
         if (playerLevelId != demesne.levelId) {
             var playerPos = new Vec3(x, y, z);
             boolean finalFromSetPosition = fromSetPosition;
-            player = (Player) player.changeDimension(destLevel, new ITeleporter() {
-                @Override
-                public Entity placeEntity(Entity entity, ServerLevel currentWorld, ServerLevel destWorld, float yaw, Function<Boolean, Entity> repositionEntity) {
-                    return repositionEntity.apply(false);
-                }
-
-                @Override
-                public PortalInfo getPortalInfo(Entity entity, ServerLevel destWorld, Function<ServerLevel, PortalInfo> defaultPortalInfo) {
-                    var dstPos = playerPos;
-                    if (!finalFromSetPosition) {
-                        destWorld.getPoiManager().ensureLoadedAndValid(destWorld, BlockPos.containing(dstPos), 16);
-                        var airBlocks = 0;
-                        var blockX = (int) Math.round(dstPos.x);
-                        var blockZ = (int) Math.round(dstPos.z);
-                        for (var blockY = destWorld.getMaxBuildHeight(); blockY >= destWorld.getMinBuildHeight(); blockY--) {
-                            var blockState = destWorld.getBlockState(new BlockPos(blockX, blockY, blockZ));
-                            if (blockState.is(Blocks.BEDROCK) || blockState.is(Blocks.LAVA)) {
-                                airBlocks = 0;
-                                continue;
-                            }
-                            if (airBlocks >= 2 && !blockState.isAir()) {
-                                dstPos = new Vec3(blockX + 0.5f, blockY + 1, blockZ + 0.5f);
-                                break;
-                            }
-                            if (blockState.isAir()) airBlocks++;
-                        }
+            var dstPos = playerPos;
+            if (!finalFromSetPosition) {
+                destLevel.getPoiManager().ensureLoadedAndValid(destLevel, BlockPos.containing(dstPos), 16);
+                var airBlocks = 0;
+                var blockX = (int) Math.round(dstPos.x);
+                var blockZ = (int) Math.round(dstPos.z);
+                for (var blockY = destLevel.getMaxBuildHeight(); blockY >= destLevel.getMinBuildHeight(); blockY--) {
+                    var blockState = destLevel.getBlockState(new BlockPos(blockX, blockY, blockZ));
+                    if (blockState.is(Blocks.BEDROCK) || blockState.is(Blocks.LAVA)) {
+                        airBlocks = 0;
+                        continue;
                     }
-                    return new PortalInfo(dstPos, Vec3.ZERO, entity.getYRot(), entity.getXRot());
+                    if (airBlocks >= 2 && !blockState.isAir()) {
+                        dstPos = new Vec3(blockX + 0.5f, blockY + 1, blockZ + 0.5f);
+                        break;
+                    }
+                    if (blockState.isAir()) airBlocks++;
                 }
-            });
+            }
+            player = (Player) player.changeDimension(new DimensionTransition(destLevel, dstPos, Vec3.ZERO,
+                    player.getYRot(), player.getXRot(), DimensionTransition.DO_NOTHING));
         } else {
             player.teleportTo(x, y, z);
             sl.playSound(null, x, y, z, SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 1, 1);

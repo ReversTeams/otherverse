@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "bab",
+    "a!a",
+    "bab"
+  ],
+  "key": {
+    "!": {
+      "item": "minecraft:book"
+    },
+    "a": {
+      "item": "minecraft:sculk"
+    },
+    "b": {
+      "item": "minecraft:soul_torch"
+    }
+  },
+  "result": {
+    "count": 1,
+    "id": "patchouli:guide_book",
+    "components": {
+      "patchouli:book": "otherverse:ruins"
+    }
+  }
+}

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.mixin;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.diagrams.DiagramManager;
 import com.shermansplanet.otherverse.diagrams.TransientDiagramData;
@@ -41,11 +42,11 @@ public abstract class BlockPlaceInjector {
                 drop.setCount(1);
             }
             tag.remove("shrine");
-            drop.getOrCreateTag().put("hallow", tag);
+            ItemData.getOrCreateTag(drop).put("hallow", tag);
             if (tag.contains("spawn_altar_type")) {
-                drop.getOrCreateTagElement("BlockEntityTag").putString("spawn_altar_type", tag.getString("spawn_altar_type"));
+                ItemData.getOrCreateTagElement(drop, "BlockEntityTag").putString("spawn_altar_type", tag.getString("spawn_altar_type"));
             }
-            HallowHelper.addFakeEnchantment(drop.getTag());
+            HallowHelper.addFakeEnchantment(ItemData.getTag(drop));
             break;
         }
         drops.addAll(newDrops);

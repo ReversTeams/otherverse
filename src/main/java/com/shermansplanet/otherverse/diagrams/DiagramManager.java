@@ -1,5 +1,12 @@
 package com.shermansplanet.otherverse.diagrams;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraft.world.entity.LivingEntity;
+import com.shermansplanet.otherverse.ItemData;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.OtherverseClientPacketHandler;
@@ -45,28 +52,26 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
-import net.minecraftforge.event.TickEvent.LevelTickEvent;
-import net.minecraftforge.event.TickEvent.Phase;
-import net.minecraftforge.event.VanillaGameEvent;
-import net.minecraftforge.event.entity.living.LivingDestroyBlockEvent;
-import net.minecraftforge.event.entity.living.LivingEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.event.level.BlockEvent.BreakEvent;
-import net.minecraftforge.event.level.LevelEvent;
-import net.minecraftforge.event.server.ServerStartedEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber.Bus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.event.VanillaGameEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.level.BlockEvent.BreakEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.common.EventBusSubscriber.Bus;
 import org.slf4j.Logger;
 
 import java.util.*;
 
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.FORGE)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = Bus.GAME)
 public class DiagramManager {
 
     public static final int[][] dirs = {
@@ -286,9 +291,8 @@ public class DiagramManager {
     }
 
     @SubscribeEvent
-    public static void tick(LevelTickEvent event) {
-        if (event.phase != Phase.START) return;
-        if (!(event.level instanceof ServerLevel sl)) return;
+    public static void tick(LevelTickEvent.Pre event) {
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
         if (!PracticeWorldManager.worldSetUp) return;
 
         TransientDiagramData levelData = getOrCreateLevelData(sl);
@@ -324,7 +328,7 @@ public class DiagramManager {
 //                LOGGER.debug("deactivating diagram");
                 var toRemove = new ArrayList<Mob>();
                 for (var mob : d.mobsOnCooldown) {
-                    if (mob == null || !mob.isAddedToWorld() || mob.isRemoved() || mob.isDeadOrDying() || mob.invulnerableTime <= 0) {
+                    if (mob == null || !mob.isAddedToLevel() || mob.isRemoved() || mob.isDeadOrDying() || mob.invulnerableTime <= 0) {
                         toRemove.add(mob);
                     }
                 }
@@ -469,8 +473,8 @@ public class DiagramManager {
                     item = offHandItem;
                 }
             }
-            if (item != null && item.hasTag() && item.getTag().contains("hallow")) {
-                CompoundTag tag = item.getTag().getCompound("hallow").copy();
+            if (item != null && ItemData.hasTag(item) && ItemData.getTag(item).contains("hallow")) {
+                CompoundTag tag = ItemData.getTag(item).getCompound("hallow").copy();
                 TransientDiagramData levelData = DiagramManager
                         .getOrCreateLevelData(event.getLevel());
                 levelData.putPlacedItemTag(pos, tag);
@@ -480,12 +484,13 @@ public class DiagramManager {
     }
 
     @SubscribeEvent
-    public static void entityUpdates(LivingEvent.LivingTickEvent event) {
-        Level level = event.getEntity().level();
-        if (!(level instanceof ServerLevel sl) || !(event.getEntity() instanceof Mob mob)) {
+    public static void entityUpdates(EntityTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof LivingEntity)) return;
+        Level level = ((LivingEntity) event.getEntity()).level();
+        if (!(level instanceof ServerLevel sl) || !(((LivingEntity) event.getEntity()) instanceof Mob mob)) {
             return;
         }
-        CompoundTag entityData = event.getEntity().getPersistentData();
+        CompoundTag entityData = ((LivingEntity) event.getEntity()).getPersistentData();
         if (entityData.contains("bindingId")) {
             var data = DiagramManager.getOrCreateLevelData(sl.getServer().overworld());
             BindingInfo binding = data.bindingsById.get(entityData.getUUID("bindingId"));
@@ -509,7 +514,7 @@ public class DiagramManager {
             }
         }
 
-        for (var focus : getFociInBoundingBox(getOrCreateLevelData(sl), event.getEntity().getBoundingBox())) {
+        for (var focus : getFociInBoundingBox(getOrCreateLevelData(sl), ((LivingEntity) event.getEntity()).getBoundingBox())) {
             onMobInFocus(mob, focus, sl);
         }
     }
@@ -548,9 +553,8 @@ public class DiagramManager {
         var id = getDimensionHash(overworld);
         if (serverDiagramDataByLevel.containsKey(id)) return;
 
-        SavedPracticeData data = overworld.getDataStorage().computeIfAbsent(
-                tag -> HallowHelper.loadPracticeData(tag, overworld),
-                () -> HallowHelper.createPracticeData(overworld), "practice");
+        SavedPracticeData data = overworld.getDataStorage().computeIfAbsent(new SavedData.Factory<>(
+                    () -> HallowHelper.createPracticeData(overworld), (tag, registries) -> HallowHelper.loadPracticeData(tag, overworld), null), "practice");
 
         DiagramManager.getOrCreateLevelData(overworld).savedData = data;
     }

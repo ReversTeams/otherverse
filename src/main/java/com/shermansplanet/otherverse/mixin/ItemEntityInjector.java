@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.mixin;
+import com.shermansplanet.otherverse.ItemData;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.others.TyphloticZombie;
@@ -17,7 +19,6 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -49,7 +50,7 @@ public abstract class ItemEntityInjector extends Entity {
     @Inject(method = "tick", at = @At("RETURN"))
     private void onTick(CallbackInfo ci) {
         if (level().getGameTime() % 20 != 0) return;
-        if (level() instanceof ServerLevel sl && getItem().is(OtherverseItems.SPINDLE_BLOODY.get()) && getItem().getOrCreateTag().getBoolean("can_bind_remotely")) {
+        if (level() instanceof ServerLevel sl && getItem().is(OtherverseItems.SPINDLE_BLOODY.get()) && ItemData.getOrCreateTag(getItem()).getBoolean("can_bind_remotely")) {
             SympathyManager.tryBindFromSpindleItem(getItem(), sl, getBoundingBox());
         }
         if (!TyphloticZombie.isFreshFood(getItem())) return;
@@ -69,21 +70,21 @@ public abstract class ItemEntityInjector extends Entity {
         //if (level.getGameTime() % 4 != 0) return;
         var item = getItem();
         if (item.is(OtherverseItems.SPINDLE_BLOODY.get())) {
-            setItem(new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "spindle_white")), item.getCount()));
+            setItem(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "spindle_white")), item.getCount()));
             return;
         }
 
         var throwingEntity = getOwner();
         if (!(throwingEntity instanceof ServerPlayer sp)) return;
 
-        if (item.isEmpty() || !item.hasTag() || !item.getTag().contains("hallow")) return;
+        if (item.isEmpty() || !ItemData.hasTag(item) || !ItemData.getTag(item).contains("hallow")) return;
 
         var state = level().getBlockState(blockPosition());
         if (!state.getFluidState().is(Fluids.WATER)) return;
         var maxy = seek(1) + 1;
         var miny = seek(-1);
 
-        var spiritLabel = item.getTag().getCompound("hallow").getString("spirit_type");
+        var spiritLabel = ItemData.getTag(item).getCompound("hallow").getString("spirit_type");
         var affinity = SpiritAffinityTracker.getAffinity(sp.getGameProfile().getName(), Spirits.spiritsByLabel.get(spiritLabel));
         var lerp = (affinity + 2.5f) / 5f;
         var targetY = miny + lerp * (maxy - miny);

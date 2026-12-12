@@ -1,4 +1,6 @@
 package com.shermansplanet.otherverse.demesnes;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.core.HolderLookup;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -41,18 +43,14 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructures;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.extensions.IForgeBlockEntity;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.network.PacketDistributor;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.extensions.IBlockEntityExtension;
+import net.neoforged.neoforge.items.IItemHandler;
+import com.shermansplanet.otherverse.net.Target;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 
-public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHandler, IForgeBlockEntity {
+public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHandler, IBlockEntityExtension {
 
     public int range;
     public SpiritType spiritType;
@@ -63,7 +61,6 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
     public AABB claimedDemesneBounds;
     private ClaimedDemesneData demesneData;
 
-    LazyOptional<IItemHandler> inventoryHandlerLazyOptional = LazyOptional.of(() -> this);
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
@@ -76,16 +73,16 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
         super.setLevel(level);
         if (level instanceof ServerLevel sl) {
             var biome = level.getBiome(getBlockPos());
-            var levelName = level.dimensionTypeId().location().getPath();
+            var levelName = level.dimensionTypeRegistration().unwrapKey().orElseThrow().location().getPath();
 
             var depthCutoff = biome.is(BiomeTags.IS_OCEAN) ? 30 : 60;
             var blockBelow = level.getBlockState(getBlockPos().below());
 
             var structures = sl.structureManager().getAllStructuresAt(getBlockPos()).keySet();
             var registry = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
-            if (structures.contains(registry.getHolderOrThrow(BuiltinStructures.BASTION_REMNANT).get()) || structures.contains(registry.getHolderOrThrow(BuiltinStructures.PILLAGER_OUTPOST).get()))
+            if (structures.contains(registry.getHolderOrThrow(BuiltinStructures.BASTION_REMNANT).value()) || structures.contains(registry.getHolderOrThrow(BuiltinStructures.PILLAGER_OUTPOST).value()))
                 spiritType = Spirits.WAR;
-            else if (structures.contains(registry.getHolderOrThrow(BuiltinStructures.STRONGHOLD).get()) || structures.contains(registry.getHolderOrThrow(BuiltinStructures.FORTRESS).get()) || isInDragonArena(biome))
+            else if (structures.contains(registry.getHolderOrThrow(BuiltinStructures.STRONGHOLD).value()) || structures.contains(registry.getHolderOrThrow(BuiltinStructures.FORTRESS).value()) || isInDragonArena(biome))
                 spiritType = Spirits.FATE;
             else if (isSurroundedBy(sl, getBlockPos(), Blocks.FARMLAND)) spiritType = Spirits.FOOD;
             else if (blockBelow.is(Blocks.GOLD_BLOCK) || blockBelow.is(Blocks.EMERALD_BLOCK))
@@ -99,9 +96,9 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
             demesneData = DemesnesManager.getData(sl, getBlockPos());
             if (demesneData != null) {
                 inDemesneOf = demesneData.practitioner;
-                claimedDemesneBounds = new AABB(demesneData.minPos, demesneData.maxPos);
+                claimedDemesneBounds = new AABB(Vec3.atLowerCornerOf(demesneData.minPos), Vec3.atLowerCornerOf(demesneData.maxPos));
                 if (trySetChronoPos(demesneData, sl, getBlockPos(), 1) || trySetChronoPos(demesneData, sl, getBlockPos(), -1)) {
-                    OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(), new DemesnesClientboundMessage(
+                    OtherversePacketHandler.INSTANCE.send(Target.all(), new DemesnesClientboundMessage(
                             DemesnesClientboundMessage.EventType.CHRONO_SET, demesneData.minChronoPos, demesneData.maxChronoPos, demesneData.levelId, demesneData.practitioner));
                 }
                 markUpdated();
@@ -145,10 +142,10 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
         return false;
     }
 
-    @Override
-    public AABB getRenderBoundingBox() {
+    /** Used by DemesnesBeaconRenderer#getRenderBoundingBox (moved to the renderer in 1.21). */
+    public AABB getRenderBounds(AABB fallback) {
         if (clientData == null) recalculatePositions();
-        return clientData.isEmpty ? super.getRenderBoundingBox() : clientData.bounds;
+        return clientData.isEmpty ? fallback : clientData.bounds;
     }
 
     public void recalculatePositions() {
@@ -174,7 +171,7 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
         }
         minBlock = new BlockPos(minx, centerChunk.getMinBuildHeight(), minz);
         maxBlock = new BlockPos(maxx, centerChunk.getMaxBuildHeight(), maxz);
-        var bounds = new AABB(minBlock, maxBlock);
+        var bounds = new AABB(Vec3.atLowerCornerOf(minBlock), Vec3.atLowerCornerOf(maxBlock));
         if (getLevel().isClientSide()) {
             clientData = new DemesnesRenderer.ClientDemesnesData(minBlock, bounds, DiagramManager.getDimensionHash(getLevel()));
             clientData.timeRendered = DemesnesClaimRitual.INTRO_TIME_TICKS * 10;
@@ -212,8 +209,8 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
     }
 
     @Override
-    protected void saveAdditional(CompoundTag tag) {
-        super.saveAdditional(tag);
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
         tag.putString("hoverName", hoverName == null ? "" : hoverName.getString());
         tag.putString("inDemesneOf", inDemesneOf);
         if (claimedDemesneBounds != null) {
@@ -229,8 +226,8 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
     }
 
     @Override
-    public void load(CompoundTag tag) {
-        super.load(tag);
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
         var hn = tag.getString("hoverName");
         hoverName = hn.isEmpty() ? null : Component.literal(tag.getString("hoverName"));
         inDemesneOf = tag.getString("inDemesneOf");
@@ -241,9 +238,9 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
-        saveAdditional(tag);
+        saveAdditional(tag, registries);
         return tag;
     }
 
@@ -253,28 +250,19 @@ public class DemesnesBeacon extends BlockEntity implements MenuProvider, IItemHa
     }
 
     @Override
-    public void handleUpdateTag(CompoundTag tag) {
-        load(tag);
+    public void handleUpdateTag(CompoundTag tag, HolderLookup.Provider registries) {
+        loadAdditional(tag, registries);
     }
 
     @Override
-    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt) {
+    public void onDataPacket(Connection net, ClientboundBlockEntityDataPacket pkt, HolderLookup.Provider registries) {
         CompoundTag tag = pkt.getTag();
         if (tag != null) {
-            load(tag);
+            loadAdditional(tag, registries);
         }
     }
 
-    @Override
-    public <T> @NotNull LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
-        return ForgeCapabilities.ITEM_HANDLER.orEmpty(cap, inventoryHandlerLazyOptional);
-    }
 
-    @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        inventoryHandlerLazyOptional.invalidate();
-    }
 
     @Override
     public int getSlots() {

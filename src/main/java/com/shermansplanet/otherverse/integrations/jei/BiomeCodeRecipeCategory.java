@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.integrations.jei;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.shermansplanet.otherverse.Otherverse;
 import com.shermansplanet.otherverse.binding.IdolItem;
@@ -25,7 +26,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.attributes.DefaultAttributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.ForgeRegistries;
 
 public class BiomeCodeRecipeCategory implements IRecipeCategory<BiomeCodeRecipe> {
 
@@ -41,7 +41,7 @@ public class BiomeCodeRecipeCategory implements IRecipeCategory<BiomeCodeRecipe>
     public BiomeCodeRecipeCategory(IGuiHelper guiHelper) {
         background = guiHelper.createBlankDrawable(150, 16);
         localizedName = Component.translatable("otherverse.jei.biome_code");
-        renderStack.getOrCreateTag().putBoolean("RenderFull", true);
+        ItemData.getOrCreateTag(renderStack).putBoolean("RenderFull", true);
         icon = guiHelper.createDrawableIngredient(VanillaTypes.ITEM_STACK, renderStack.copy());
         this.guiHelper = guiHelper;
     }

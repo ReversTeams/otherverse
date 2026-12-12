@@ -1,0 +1,23 @@
+{
+  "parent": "otherverse:diagram",
+  "display": {
+    "icon": {
+      "id": "minecraft:chain"
+    },
+    "title": "Tradpact",
+    "description": "Bind a mob."
+  },
+  "criteria": {
+    "c": {
+      "trigger": "otherverse:perform_practice",
+      "conditions": {
+        "practice": "binding"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

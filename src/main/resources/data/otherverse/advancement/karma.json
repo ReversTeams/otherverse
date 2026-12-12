@@ -1,0 +1,25 @@
+{
+  "parent": "otherverse:bind",
+  "display": {
+    "icon": {
+      "id": "minecraft:bone"
+    },
+    "title": "Karma",
+    "description": "Die by the hand of a mob you bound.",
+    "frame": "challenge",
+    "hidden": true
+  },
+  "criteria": {
+    "c": {
+      "trigger": "otherverse:perform_practice",
+      "conditions": {
+        "practice": "karma"
+      }
+    }
+  },
+  "requirements": [
+    [
+      "c"
+    ]
+  ]
+}

@@ -1,7 +1,7 @@
 {
     "name": "Golem de neige",
     "sortnum": 10,
-    "icon": "otherverse:idol{entity_type_namespace:'minecraft',entity_type_path:'snow_golem'}",
+    "icon": "otherverse:idol[minecraft:custom_data={entity_type_namespace:'minecraft',entity_type_path:'snow_golem'}]",
     "category": "otherverse:famulus",
     "pages": [
         {

@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.spirits;
+import net.minecraft.core.HolderLookup;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.binding.BindingInfo;
@@ -98,7 +99,7 @@ public class SavedPracticeData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag) {
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         LOGGER.debug("SAVING PRACTICE DATA");
         TransientDiagramData diagramData = DiagramManager.getOrCreateLevelData(level);
         diagramData.save(tag);

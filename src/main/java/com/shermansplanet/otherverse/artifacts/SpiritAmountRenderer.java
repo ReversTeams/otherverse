@@ -1,5 +1,10 @@
 package com.shermansplanet.otherverse.artifacts;
+import com.shermansplanet.otherverse.TexturedButton;
+import net.minecraft.world.item.Item;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
+
+import net.neoforged.fml.common.EventBusSubscriber;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.shermansplanet.otherverse.Otherverse;
@@ -33,20 +38,18 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.Mod;
 import org.joml.AxisAngle4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 @OnlyIn(Dist.CLIENT)
-@Mod.EventBusSubscriber(modid = Otherverse.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
+@EventBusSubscriber(modid = Otherverse.MODID, bus = EventBusSubscriber.Bus.GAME, value = Dist.CLIENT)
 public class SpiritAmountRenderer {
 
     private static Vec3 labelPosition = Vec3.ZERO;
@@ -56,8 +59,7 @@ public class SpiritAmountRenderer {
     static final ResourceLocation SCREEN_LOCATION = ResourceLocation.fromNamespaceAndPath(Otherverse.MODID, "textures/gui/chalkmark.png");
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.START) return;
+    public static void onClientTick(ClientTickEvent.Pre event) {
         var hit = Minecraft.getInstance().hitResult;
         shouldRenderLabel = false;
         trackingEntity = null;
@@ -81,7 +83,7 @@ public class SpiritAmountRenderer {
                     labelTextLines = new MutableComponent[]{Component.literal(cc.inscription)};
                 } else {
                     var item = cc.getItem();
-                    var lines = item.getTooltipLines(Minecraft.getInstance().player, TooltipFlag.Default.NORMAL);
+                    var lines = item.getTooltipLines(Item.TooltipContext.of(Minecraft.getInstance().level), Minecraft.getInstance().player, TooltipFlag.Default.NORMAL);
                     labelTextLines = new MutableComponent[lines.size()];
                     for (var i = 0; i < lines.size(); i++) {
                         labelTextLines[i] = lines.get(i).copy();
@@ -139,7 +141,7 @@ public class SpiritAmountRenderer {
         }
     }
 
-    public static void renderLabels(ForgeGui gui, GuiGraphics guiGraphics, float partialTick, int screenWidth, int screenHeight, int color) {
+    public static void renderLabels(GuiGraphics guiGraphics, float partialTick, int screenWidth, int screenHeight, int color) {
         if (!shouldRenderLabel) return;
         var camera = Minecraft.getInstance().gameRenderer.getMainCamera();
         if (trackingEntity != null) {
@@ -171,7 +173,7 @@ public class SpiritAmountRenderer {
         var scrollHeight = Math.max(24, font.lineHeight * labelTextLines.length + 14);
 
         pose.translate(baseX - 4, baseY - scrollHeight + 8, 0);
-        guiGraphics.blitNineSliced(SCREEN_LOCATION, 0, 0, scrollWidth, scrollHeight, 12, 6, 12, 12, 41, 36, 5, 85);
+        TexturedButton.blitNineSliced(guiGraphics, SCREEN_LOCATION, 0, 0, scrollWidth, scrollHeight, 12, 6, 12, 12, 41, 36, 5, 85);
 
         //var col = FastColor.ABGR32.color(255, 91, 80, 61);
         for (var i = 0; i < labelTextLines.length; i++) {

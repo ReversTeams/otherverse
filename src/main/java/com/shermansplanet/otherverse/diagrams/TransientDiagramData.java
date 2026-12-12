@@ -1,4 +1,5 @@
 package com.shermansplanet.otherverse.diagrams;
+import com.shermansplanet.otherverse.ItemData;
 
 import com.mojang.logging.LogUtils;
 import com.shermansplanet.otherverse.Otherverse;
@@ -24,7 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraftforge.network.PacketDistributor;
+import com.shermansplanet.otherverse.net.Target;
 import org.slf4j.Logger;
 
 import java.util.*;
@@ -68,14 +69,14 @@ public class TransientDiagramData {
             ShrineHelper.getShrine(level, pos.relative(dir), st);
         }
         if (!level.isClientSide()) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+            OtherversePacketHandler.INSTANCE.send(Target.all(),
                     new HallowUpdateMessage(pos, tag, levelId));
         }
     }
 
     public void retryUpdateClient(ServerPlayer player) {
         LOGGER.debug("RETRYING UPDATE CLIENT");
-        var dist = PacketDistributor.PLAYER.with(()->player);
+        var dist = Target.player(player);
         for (var tag : placedItemTags.entrySet()) {
             OtherversePacketHandler.INSTANCE.send(dist, new HallowUpdateMessage(tag.getKey(), tag.getValue(), levelId));
         }
@@ -94,17 +95,17 @@ public class TransientDiagramData {
         if (binding.mob == null) {
             return;
         }
-        OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+        OtherversePacketHandler.INSTANCE.send(Target.all(),
                 new BindingUpdateMessage(binding.mob, BindingUpdateMessage.BindingUpdateType.BIND, binding.isPositive ? BindingUpdateMessage.BindingType.POSITIVE : BindingUpdateMessage.BindingType.NEGATIVE, true));
         if (!binding.contract.isEmpty()) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+            OtherversePacketHandler.INSTANCE.send(Target.all(),
                     new BindingUpdateMessage(binding.mob, BindingUpdateMessage.BindingUpdateType.CONTRACT, BindingUpdateMessage.BindingType.UNBOUND, true));
         }
         var pract = FamiliarManager.getPractitionerForFamiliar(binding.mob);
         if (!pract.isEmpty()) {
             var tag = new CompoundTag();
             tag.putString("practitioner", pract);
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+            OtherversePacketHandler.INSTANCE.send(Target.all(),
                     new BindingUpdateMessage(binding.mob, BindingUpdateMessage.BindingUpdateType.FAMILIAR, tag, BindingUpdateMessage.BindingType.FAMILIAR, true));
         }
     }
@@ -127,7 +128,7 @@ public class TransientDiagramData {
             ShrineHelper.recalculateShrine(shrine);
         }
         if (!level.isClientSide()) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+            OtherversePacketHandler.INSTANCE.send(Target.all(),
                     new HallowUpdateMessage(pos, null, levelId));
         }
     }
@@ -203,7 +204,7 @@ public class TransientDiagramData {
     }
 
     public void putSpindle(ItemStack stack, BlockPos pos) {
-        var key = stack.getTag().getString("sympathy_target");
+        var key = ItemData.getTag(stack).getString("sympathy_target");
         if (!selfPositions.containsKey(key)) selfPositions.put(key, new HashSet<>());
         selfPositions.get(key).add(pos);
         if (savedData != null) savedData.setDirty();
@@ -215,7 +216,7 @@ public class TransientDiagramData {
         else sympathyPositions.put(key, bindPos);
         if (savedData != null) savedData.setDirty();
         if (level instanceof ServerLevel sl) {
-            OtherversePacketHandler.INSTANCE.send(PacketDistributor.ALL.noArg(),
+            OtherversePacketHandler.INSTANCE.send(Target.all(),
                     new SympathyUpdateMessage(key, bindPos, levelId));
         }
     }
